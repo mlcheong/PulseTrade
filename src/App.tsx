@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Activity, Brain, Terminal as TerminalIcon, LineChart, Globe } from 'lucide-react';
+import { Activity, Brain, Terminal as TerminalIcon, LineChart, Globe, LogOut } from 'lucide-react';
+import { useAuth } from './lib/auth';
+import AuthPage from './components/AuthPage';
 import LeftSidebar from './components/LeftSidebar';
 import ChartArea from './components/ChartArea';
 import RightSidebar from './components/RightSidebar';
@@ -34,6 +36,7 @@ const DEFAULT_SECONDARY: PaneState = {
 };
 
 export default function App() {
+  const { user, loading, signOut } = useAuth();
   const [viewMode, setViewMode] = useState<ViewMode>('single');
   const [primary, setPrimary] = useState<PaneState>(DEFAULT_PRIMARY);
   const [secondary, setSecondary] = useState<PaneState>(DEFAULT_SECONDARY);
@@ -50,6 +53,19 @@ export default function App() {
   const scripts = useScripts();
 
   const activeScript = useMemo(() => scripts.scripts.find((s) => s.id === activeScriptId) ?? null, [scripts.scripts, activeScriptId]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-[#0a0e17] text-slate-400">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-sm">Loading session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) return <AuthPage />;
 
   const handleSelectSymbol = (symbol: string) => {
     setActiveSymbol(symbol);
@@ -109,6 +125,12 @@ export default function App() {
             <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full pulse-glow" />
           </div>
           <span className="font-mono">{new Date().toLocaleDateString()}</span>
+          <div className="flex items-center gap-1.5 pl-3 ml-1 border-l border-slate-800/60">
+            <span className="text-slate-400">{user.email}</span>
+            <button onClick={signOut} className="flex items-center gap-1 px-1.5 py-0.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded transition" title="Sign out">
+              <LogOut className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </header>
 
