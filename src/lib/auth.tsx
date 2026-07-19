@@ -8,7 +8,7 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string) => Promise<{ error: string | null; needsLogin?: boolean }>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -47,12 +47,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   };
 
-  const signInWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
+  const signInWithGoogle = async (): Promise<{ error: string | null }> => {
+    const redirectTo = window.location.origin;
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { scopes: 'email profile' },
+      options: { scopes: 'email profile', redirectTo },
     });
-    if (error) console.error('Google OAuth error:', error.message);
+    if (error) {
+      return { error: error.message };
+    }
+    if (!data) {
+      return { error: 'Google provider is not enabled. Enable it in Supabase Dashboard → Authentication → Providers → Google.' };
+    }
+    return { error: null };
   };
 
   const signOut = async () => {

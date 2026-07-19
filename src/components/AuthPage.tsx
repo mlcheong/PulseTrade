@@ -54,7 +54,14 @@ export default function AuthPage() {
 
   const google = async () => {
     setError(null);
-    await signInWithGoogle();
+    const { error } = await signInWithGoogle();
+    if (error) {
+      setError(
+        error.toLowerCase().includes('not enabled') || error.toLowerCase().includes('provider')
+          ? 'Google sign-in is not enabled on this Supabase project. Open Supabase Dashboard → Authentication → Providers → Google and add your Google Client ID and Secret, then try again.'
+          : error
+      );
+    }
   };
 
   return (
