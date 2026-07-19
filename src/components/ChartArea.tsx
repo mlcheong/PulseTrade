@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { SplitSquareHorizontal, Square, X, Settings2, Eye, EyeOff } from 'lucide-react';
-import type { Category, Indicator, IndicatorType, Timeframe, ViewMode } from '../lib/types';
+import type { Indicator, IndicatorType, Timeframe, ViewMode } from '../lib/types';
 import { generateCandles, getUniverse } from '../lib/marketData';
 import { getIndicatorMeta } from '../lib/indicators';
 import CandlestickChart from './CandlestickChart';
@@ -73,24 +73,25 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
   const renderPane = (pane: 'primary' | 'secondary', state: PaneState, candles: typeof primaryCandles) => {
     const meta = getUniverse().find((s) => s.symbol === state.symbol);
     return (
-      <div className={`flex flex-col h-full ${viewMode === 'split' ? 'border-r border-slate-800/60 last:border-r-0' : ''}`}>
-        {/* Toolbar */}
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-800/60 bg-[#0d1320]">
+      <div className={`flex flex-col h-full ${viewMode === 'split' ? 'border-r border-border-base last:border-r-0' : ''}`}>
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base bg-panel relative">
           <button
             onClick={() => { setActivePane(pane); setSymbolSearch(true); }}
-            className="flex items-center gap-1.5 px-2 py-1 text-sm font-semibold text-slate-100 hover:bg-slate-800/60 rounded transition"
+            className="flex items-center gap-1.5 px-2 py-1 text-sm font-semibold rounded transition hover:bg-hover"
+            style={{ color: 'var(--text-primary)' }}
           >
             {state.symbol}
-            <span className="text-[10px] text-slate-500 font-normal">{meta?.name}</span>
+            <span className="text-[10px] font-normal" style={{ color: 'var(--text-secondary)' }}>{meta?.name}</span>
           </button>
           <div className="flex items-center gap-0.5 ml-1">
             {TIMEFRAMES.map((tf) => (
               <button
                 key={tf}
                 onClick={() => (pane === 'primary' ? setPrimary({ ...state, timeframe: tf }) : setSecondary({ ...state, timeframe: tf }))}
-                className={`px-1.5 py-0.5 text-[10px] font-mono rounded transition ${
-                  state.timeframe === tf ? 'bg-blue-500/20 text-blue-300' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/40'
-                }`}
+                className="px-1.5 py-0.5 text-[10px] font-mono rounded transition"
+                style={state.timeframe === tf
+                  ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }
+                  : { color: 'var(--text-secondary)' }}
               >
                 {tf}
               </button>
@@ -99,23 +100,27 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
           <div className="ml-auto flex items-center gap-1">
             <button
               onClick={() => { setActivePane(pane); setShowIndicatorPanel((v) => !v); }}
-              className={`p-1.5 rounded transition ${showIndicatorPanel && activePane === pane ? 'bg-blue-500/20 text-blue-300' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}`}
+              className="p-1.5 rounded transition"
+              style={showIndicatorPanel && activePane === pane
+                ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }
+                : { color: 'var(--text-secondary)' }}
               title="Indicators"
             >
               <Settings2 className="w-3.5 h-3.5" />
             </button>
           </div>
           {symbolSearch && activePane === pane && (
-            <div className="absolute top-10 left-3 z-50 w-72 bg-[#0d1320] border border-slate-700/60 rounded-lg shadow-2xl p-2 slide-in">
+            <div className="absolute top-10 left-3 z-50 w-72 border rounded-lg shadow-2xl p-2 slide-in" style={{ background: 'var(--color-panel)', borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-2 mb-2">
                 <input
                   autoFocus
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search symbol..."
-                  className="flex-1 px-2 py-1 text-xs bg-slate-900/60 border border-slate-700/60 rounded focus:outline-none focus:border-blue-500/60 text-slate-200"
+                  className="flex-1 px-2 py-1 text-xs bg-input border border-border-base rounded focus:outline-none focus:border-primary transition"
+                  style={{ color: 'var(--text-primary)' }}
                 />
-                <button onClick={() => setSymbolSearch(false)} className="text-slate-500 hover:text-slate-300">
+                <button onClick={() => setSymbolSearch(false)} style={{ color: 'var(--text-secondary)' }}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -123,24 +128,25 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
                 <button
                   key={s.symbol}
                   onClick={() => { onSymbolChange(pane, s.symbol); setSymbolSearch(false); setSearchQuery(''); }}
-                  className="w-full flex items-center justify-between px-2 py-1.5 text-left hover:bg-slate-800/60 rounded transition"
+                  className="w-full flex items-center justify-between px-2 py-1.5 text-left hover:bg-hover rounded transition"
                 >
                   <div>
-                    <div className="text-xs font-medium text-slate-200">{s.symbol}</div>
-                    <div className="text-[10px] text-slate-500">{s.name}</div>
+                    <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{s.symbol}</div>
+                    <div className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{s.name}</div>
                   </div>
-                  <span className={`text-[9px] px-1 py-0.5 rounded uppercase ${
-                    s.category === 'stock' ? 'bg-blue-500/15 text-blue-300' :
-                    s.category === 'crypto' ? 'bg-amber-500/15 text-amber-300' :
-                    'bg-emerald-500/15 text-emerald-300'
-                  }`}>{s.category}</span>
+                  <span className="text-[9px] px-1 py-0.5 rounded uppercase" style={{
+                    background: s.category === 'stock' ? 'color-mix(in srgb, var(--color-primary) 15%, transparent)' :
+                      s.category === 'crypto' ? 'color-mix(in srgb, var(--color-warning) 15%, transparent)' :
+                      'color-mix(in srgb, var(--color-success) 15%, transparent)',
+                    color: s.category === 'stock' ? 'var(--color-primary)' :
+                      s.category === 'crypto' ? 'var(--color-warning)' : 'var(--color-success)',
+                  }}>{s.category}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* Chart */}
         <div className="flex-1 relative">
           <CandlestickChart
             candles={candles}
@@ -151,19 +157,18 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
           />
         </div>
 
-        {/* Indicator panel */}
         {showIndicatorPanel && activePane === pane && (
-          <div className="border-t border-slate-800/60 bg-[#0d1320] p-2 max-h-44 overflow-y-auto">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">Active Indicators</div>
-            {state.indicators.length === 0 && <div className="text-xs text-slate-600">No indicators. Drag from the Indicators tab.</div>}
+          <div className="border-t border-border-base bg-panel p-2 max-h-44 overflow-y-auto">
+            <div className="text-[10px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>Active Indicators</div>
+            {state.indicators.length === 0 && <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>No indicators. Drag from the Indicators tab.</div>}
             {state.indicators.map((ind) => {
-              const meta = getIndicatorMeta(ind.type);
+              const m = getIndicatorMeta(ind.type);
               return (
-                <div key={ind.id} className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-slate-800/40 group">
+                <div key={ind.id} className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-hover group">
                   <span className="w-2 h-2 rounded-full" style={{ background: ind.color }} />
-                  <span className="text-xs text-slate-200 flex-1">{meta?.label}</span>
-                  {meta?.params.map((p) => (
-                    <label key={p.key} className="flex items-center gap-1 text-[10px] text-slate-400">
+                  <span className="text-xs flex-1" style={{ color: 'var(--text-primary)' }}>{m?.label}</span>
+                  {m?.params.map((p) => (
+                    <label key={p.key} className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
                       {p.label}
                       <input
                         type="number"
@@ -172,14 +177,15 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
                         max={p.max}
                         step={p.step}
                         onChange={(e) => updateParam(pane, ind.id, p.key, +e.target.value)}
-                        className="w-12 px-1 py-0.5 bg-slate-900/60 border border-slate-700/60 rounded text-slate-200 focus:outline-none focus:border-blue-500/60"
+                        className="w-12 px-1 py-0.5 bg-input border border-border-base rounded focus:outline-none focus:border-primary transition"
+                        style={{ color: 'var(--text-primary)' }}
                       />
                     </label>
                   ))}
-                  <button onClick={() => toggleIndicator(pane, ind.id)} className="p-1 text-slate-500 hover:text-slate-200">
+                  <button onClick={() => toggleIndicator(pane, ind.id)} className="p-1" style={{ color: 'var(--text-secondary)' }}>
                     {ind.active ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                   </button>
-                  <button onClick={() => removeIndicator(pane, ind.id)} className="p-1 text-slate-500 hover:text-rose-400">
+                  <button onClick={() => removeIndicator(pane, ind.id)} className="p-1" style={{ color: 'var(--text-secondary)' }}>
                     <X className="w-3 h-3" />
                   </button>
                 </div>
@@ -192,31 +198,27 @@ export default function ChartArea({ viewMode, setViewMode, primary, secondary, s
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#0a0e17]">
-      {/* Top toolbar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-800/60 bg-[#0d1320]">
-        <div className="flex items-center gap-0.5 bg-slate-900/60 rounded p-0.5">
+    <div className="flex flex-col h-full bg-app">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base bg-panel">
+        <div className="flex items-center gap-0.5 rounded p-0.5" style={{ background: 'var(--color-input)' }}>
           <button
             onClick={() => setViewMode('single')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition ${
-              viewMode === 'single' ? 'bg-blue-500/20 text-blue-300' : 'text-slate-400 hover:text-slate-200'
-            }`}
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition"
+            style={viewMode === 'single' ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' } : { color: 'var(--text-secondary)' }}
           >
             <Square className="w-3.5 h-3.5" /> Single
           </button>
           <button
             onClick={() => setViewMode('split')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition ${
-              viewMode === 'split' ? 'bg-blue-500/20 text-blue-300' : 'text-slate-400 hover:text-slate-200'
-            }`}
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition"
+            style={viewMode === 'split' ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' } : { color: 'var(--text-secondary)' }}
           >
             <SplitSquareHorizontal className="w-3.5 h-3.5" /> Split
           </button>
         </div>
-        <div className="text-[10px] text-slate-500 ml-2">Drop indicators from the left Indicators tab onto the chart.</div>
+        <div className="text-[10px] ml-2" style={{ color: 'var(--text-secondary)' }}>Drop indicators from the left Indicators tab onto the chart.</div>
       </div>
 
-      {/* Chart panes */}
       <div className={`flex-1 flex ${viewMode === 'split' ? 'flex-row' : 'flex-col'}`}>
         {renderPane('primary', primary, primaryCandles)}
         {viewMode === 'split' && renderPane('secondary', secondary, secondaryCandles)}

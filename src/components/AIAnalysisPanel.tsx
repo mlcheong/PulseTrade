@@ -88,57 +88,51 @@ export default function AIAnalysisPanel({ symbol, timeframe, onClose }: Props) {
   });
 
   return (
-    <div className="absolute inset-0 z-40 bg-[#0a0e17]/95 backdrop-blur-sm flex flex-col slide-in">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
+    <div className="absolute inset-0 z-40 backdrop-blur-sm flex flex-col slide-in" style={{ background: 'var(--modal-overlay)' }}>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
         <div className="flex items-center gap-2">
-          <Brain className="w-4 h-4 text-purple-400" />
-          <span className="text-sm font-semibold text-slate-100">AI Analysis — {symbol} · {timeframe}</span>
+          <Brain className="w-4 h-4" style={{ color: 'var(--color-accent)' }} />
+          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>AI Analysis — {symbol} · {timeframe}</span>
         </div>
-        <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800/60 transition">
+        <button onClick={onClose} className="p-1.5 rounded transition hover:bg-hover" style={{ color: 'var(--text-secondary)' }}>
           <X className="w-4 h-4" />
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-6">
         {analyzing && (
-          <div className="flex flex-col items-center justify-center h-full text-slate-400">
-            <Brain className="w-12 h-12 mb-3 animate-pulse text-purple-400" />
+          <div className="flex flex-col items-center justify-center h-full" style={{ color: 'var(--text-secondary)' }}>
+            <Brain className="w-12 h-12 mb-3 animate-pulse" style={{ color: 'var(--color-accent)' }} />
             <div className="text-sm">Running automated pattern detection, multi-timeframe analysis, and support/resistance mapping...</div>
           </div>
         )}
 
         {analysis && !analyzing && (
           <div className="max-w-3xl mx-auto space-y-4">
-            {/* Confidence meter */}
-            <div className="border border-slate-800/60 rounded-lg p-4 bg-slate-900/40">
+            <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs uppercase tracking-wider text-slate-500">AI Confidence</span>
-                <span className="text-lg font-mono font-semibold text-slate-100">{analysis.confidence}%</span>
+                <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>AI Confidence</span>
+                <span className="text-lg font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>{analysis.confidence}%</span>
               </div>
-              <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${analysis.confidence >= 60 ? 'bg-emerald-500' : analysis.confidence >= 40 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                  style={{ width: `${analysis.confidence}%` }}
-                />
+              <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--color-border)' }}>
+                <div className="h-full rounded-full transition-all" style={{ width: `${analysis.confidence}%`, background: analysis.confidence >= 60 ? 'var(--color-success)' : analysis.confidence >= 40 ? 'var(--color-warning)' : 'var(--color-danger)' }} />
               </div>
             </div>
 
-            {/* Recommendation */}
-            <div className={`border rounded-lg p-4 ${
-              analysis.recommendation.startsWith('BULLISH') ? 'border-emerald-500/40 bg-emerald-500/5' :
-              analysis.recommendation.startsWith('BEARISH') ? 'border-rose-500/40 bg-rose-500/5' :
-              'border-slate-700/40 bg-slate-800/30'
-            }`}>
+            <div className="border rounded-lg p-4" style={analysis.recommendation.startsWith('BULLISH')
+              ? { borderColor: 'color-mix(in srgb, var(--color-success) 40%, transparent)', background: 'color-mix(in srgb, var(--color-success) 5%, transparent)' }
+              : analysis.recommendation.startsWith('BEARISH')
+              ? { borderColor: 'color-mix(in srgb, var(--color-danger) 40%, transparent)', background: 'color-mix(in srgb, var(--color-danger) 5%, transparent)' }
+              : { borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
               <div className="flex items-center gap-2 mb-2">
-                {analysis.recommendation.startsWith('BULLISH') ? <TrendingUp className="w-4 h-4 text-emerald-400" /> :
-                 analysis.recommendation.startsWith('BEARISH') ? <TrendingDown className="w-4 h-4 text-rose-400" /> :
-                 <Activity className="w-4 h-4 text-slate-400" />}
-                <span className="text-xs uppercase tracking-wider text-slate-400">Recommendation</span>
+                {analysis.recommendation.startsWith('BULLISH') ? <TrendingUp className="w-4 h-4" style={{ color: 'var(--color-success)' }} /> :
+                 analysis.recommendation.startsWith('BEARISH') ? <TrendingDown className="w-4 h-4" style={{ color: 'var(--color-danger)' }} /> :
+                 <Activity className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />}
+                <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Recommendation</span>
               </div>
-              <div className="text-sm text-slate-100 font-medium">{analysis.recommendation}</div>
+              <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{analysis.recommendation}</div>
             </div>
 
-            {/* Signal grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <SignalCard icon={<Activity className="w-4 h-4" />} label="Trend" value={analysis.trend} sub={analysis.trendStrength} />
               <SignalCard icon={<Zap className="w-4 h-4" />} label="RSI" value={analysis.rsi.toFixed(1)} sub={analysis.rsiSignal} />
@@ -146,45 +140,42 @@ export default function AIAnalysisPanel({ symbol, timeframe, onClose }: Props) {
               <SignalCard icon={<Target className="w-4 h-4" />} label="HTF Bias" value={analysis.htfBias.split(' ')[0]} sub={analysis.htfBias} />
             </div>
 
-            {/* Patterns */}
-            <div className="border border-slate-800/60 rounded-lg p-4 bg-slate-900/40">
+            <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
               <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="w-4 h-4 text-purple-400" />
-                <span className="text-xs uppercase tracking-wider text-slate-400">Detected Candlestick Patterns</span>
+                <Sparkles className="w-4 h-4" style={{ color: 'var(--color-accent)' }} />
+                <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Detected Candlestick Patterns</span>
               </div>
               {analysis.patterns.length ? (
                 <div className="flex flex-wrap gap-2">
                   {analysis.patterns.map((p, i) => (
-                    <span key={i} className="px-2 py-1 text-xs bg-slate-800/60 text-slate-200 rounded border border-slate-700/40">{p}</span>
+                    <span key={i} className="px-2 py-1 text-xs rounded border" style={{ background: 'var(--color-hover)', color: 'var(--text-primary)', borderColor: 'var(--color-border)' }}>{p}</span>
                   ))}
                 </div>
-              ) : <div className="text-xs text-slate-500">No notable patterns in recent candles.</div>}
+              ) : <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>No notable patterns in recent candles.</div>}
             </div>
 
-            {/* S/R */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="border border-slate-800/60 rounded-lg p-4 bg-slate-900/40">
-                <div className="text-xs uppercase tracking-wider text-emerald-400 mb-2">Support Levels</div>
+              <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+                <div className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--color-success)' }}>Support Levels</div>
                 {analysis.support.length ? analysis.support.map((p, i) => (
-                  <div key={i} className="text-sm font-mono text-slate-200">${p.toFixed(2)}</div>
-                )) : <div className="text-xs text-slate-500">None detected</div>}
+                  <div key={i} className="text-sm font-mono" style={{ color: 'var(--text-primary)' }}>${p.toFixed(2)}</div>
+                )) : <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>None detected</div>}
               </div>
-              <div className="border border-slate-800/60 rounded-lg p-4 bg-slate-900/40">
-                <div className="text-xs uppercase tracking-wider text-rose-400 mb-2">Resistance Levels</div>
+              <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+                <div className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--color-danger)' }}>Resistance Levels</div>
                 {analysis.resistance.length ? analysis.resistance.map((p, i) => (
-                  <div key={i} className="text-sm font-mono text-slate-200">${p.toFixed(2)}</div>
-                )) : <div className="text-xs text-slate-500">None detected</div>}
+                  <div key={i} className="text-sm font-mono" style={{ color: 'var(--text-primary)' }}>${p.toFixed(2)}</div>
+                )) : <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>None detected</div>}
               </div>
             </div>
 
-            {/* Summary */}
-            <div className="border border-slate-800/60 rounded-lg p-4 bg-slate-900/40">
+            <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
               <div className="flex items-center gap-2 mb-2">
-                <Brain className="w-4 h-4 text-blue-400" />
-                <span className="text-xs uppercase tracking-wider text-slate-400">Analyst Summary</span>
+                <Brain className="w-4 h-4" style={{ color: 'var(--color-primary)' }} />
+                <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Analyst Summary</span>
               </div>
-              <p className="text-sm text-slate-300 leading-relaxed">{analysis.summary}</p>
-              <p className="text-[10px] text-slate-600 mt-3">Disclaimer: Automated analysis for informational purposes only. Not investment advice.</p>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-primary)' }}>{analysis.summary}</p>
+              <p className="text-[10px] mt-3" style={{ color: 'var(--text-tertiary)' }}>Disclaimer: Automated analysis for informational purposes only. Not investment advice.</p>
             </div>
           </div>
         )}
@@ -195,13 +186,13 @@ export default function AIAnalysisPanel({ symbol, timeframe, onClose }: Props) {
 
 function SignalCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub: string }) {
   return (
-    <div className="border border-slate-800/60 rounded-lg p-3 bg-slate-900/40">
-      <div className="flex items-center gap-1.5 text-slate-500 mb-1">
+    <div className="border rounded-lg p-3" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+      <div className="flex items-center gap-1.5 mb-1" style={{ color: 'var(--text-secondary)' }}>
         {icon}
         <span className="text-[10px] uppercase tracking-wider">{label}</span>
       </div>
-      <div className="text-sm font-semibold text-slate-100">{value}</div>
-      <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{sub}</div>
+      <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{value}</div>
+      <div className="text-[10px] mt-0.5 leading-snug" style={{ color: 'var(--text-secondary)' }}>{sub}</div>
     </div>
   );
 }

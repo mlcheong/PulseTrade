@@ -26,6 +26,7 @@ import {
   detectCandlestickPatterns,
   multiTimeframe,
 } from '../lib/indicators';
+import { useTheme } from '../lib/theme';
 
 interface Props {
   candles: Candle[];
@@ -33,6 +34,10 @@ interface Props {
   symbol: string;
   onDropIndicator?: (type: Indicator['type']) => void;
   isDropTarget?: boolean;
+}
+
+function readVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
 export default function CandlestickChart({ candles, indicators, symbol, onDropIndicator, isDropTarget }: Props) {
@@ -44,27 +49,33 @@ export default function CandlestickChart({ candles, indicators, symbol, onDropIn
   const subPaneIndexRef = useRef<number | null>(null);
   const subSeriesRefs = useRef<ISeriesApi<'Line' | 'Histogram'>[]>([]);
   const markersRef = useRef<ReturnType<typeof createSeriesMarkers<Time>> | null>(null);
+  const { theme } = useTheme();
 
+  // Create chart + recreate on theme change
   useEffect(() => {
     if (!containerRef.current) return;
+    const textColor = readVar('--text-secondary');
+    const gridColor = readVar('--grid-line');
+    const borderColor = readVar('--color-border');
+    const crossColor = readVar('--text-tertiary');
     const chart = createChart(containerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#94a3b8',
+        textColor: textColor || '#94a3b8',
         fontSize: 11,
         fontFamily: 'Inter, sans-serif',
       },
       grid: {
-        vertLines: { color: 'rgba(30, 41, 59, 0.5)' },
-        horzLines: { color: 'rgba(30, 41, 59, 0.5)' },
+        vertLines: { color: gridColor || 'rgba(30,41,59,0.5)' },
+        horzLines: { color: gridColor || 'rgba(30,41,59,0.5)' },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: '#475569', labelBackgroundColor: '#1e293b' },
-        horzLine: { color: '#475569', labelBackgroundColor: '#1e293b' },
+        vertLine: { color: crossColor || '#475569', labelBackgroundColor: borderColor || '#1e293b' },
+        horzLine: { color: crossColor || '#475569', labelBackgroundColor: borderColor || '#1e293b' },
       },
-      rightPriceScale: { borderColor: '#1e293b', scaleMargins: { top: 0.1, bottom: 0.25 } },
-      timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: borderColor || '#1e293b', scaleMargins: { top: 0.1, bottom: 0.25 } },
+      timeScale: { borderColor: borderColor || '#1e293b', timeVisible: true, secondsVisible: false },
       autoSize: true,
     });
     chartRef.current = chart;
@@ -96,7 +107,7 @@ export default function CandlestickChart({ candles, indicators, symbol, onDropIn
       subSeriesRefs.current = [];
       markersRef.current = null;
     };
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     if (!mainSeriesRef.current || !candles.length) return;
@@ -238,7 +249,7 @@ export default function CandlestickChart({ candles, indicators, symbol, onDropIn
         if (type && onDropIndicator) onDropIndicator(type);
       }}
     >
-      <div className="absolute top-2 left-3 z-10 text-xs font-semibold text-slate-300 pointer-events-none">
+      <div className="absolute top-2 left-3 z-10 text-xs font-semibold pointer-events-none" style={{ color: 'var(--text-primary)' }}>
         {symbol}
       </div>
     </div>

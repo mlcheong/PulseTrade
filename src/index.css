@@ -10,10 +10,86 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Dark theme (default) */
+[data-theme='dark'] {
+  --color-app: #0a0e17;
+  --color-panel: #0d1320;
+  --color-elevated: #111827;
+  --color-input: #0b1220;
+  --color-hover: #1e293b;
+  --color-border: #1e293b;
+  --color-border-subtle: rgba(30, 41, 59, 0.6);
+  --color-primary: #3b82f6;
+  --color-secondary: #06b6d4;
+  --color-muted: #64748b;
+  --color-accent: #8b5cf6;
+  --color-success: #22c55e;
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #475569;
+  --scrollbar-thumb: #1e293b;
+  --scrollbar-hover: #334155;
+  --grid-line: rgba(30, 41, 59, 0.5);
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #2563eb;
+  --btn-secondary-bg: rgba(59, 130, 246, 0.1);
+  --btn-secondary-border: rgba(59, 130, 246, 0.3);
+  --btn-secondary-text: #60a5fa;
+  --btn-secondary-hover: rgba(59, 130, 246, 0.2);
+  --btn-ghost-hover: rgba(30, 41, 59, 0.6);
+  --badge-bg: rgba(30, 41, 59, 0.4);
+  --badge-text: #94a3b8;
+  --code-bg: rgba(11, 18, 32, 0.6);
+  --code-border: rgba(30, 41, 59, 0.6);
+  --modal-overlay: rgba(10, 14, 23, 0.95);
+  --glow-blue: rgba(59, 130, 246, 0.1);
+  --glow-cyan: rgba(6, 182, 212, 0.1);
+}
+
+/* Light theme */
+[data-theme='light'] {
+  --color-app: #f1f5f9;
+  --color-panel: #ffffff;
+  --color-elevated: #ffffff;
+  --color-input: #f8fafc;
+  --color-hover: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-subtle: rgba(226, 232, 240, 0.8);
+  --color-primary: #2563eb;
+  --color-secondary: #0891b2;
+  --color-muted: #64748b;
+  --color-accent: #7c3aed;
+  --color-success: #16a34a;
+  --color-danger: #dc2626;
+  --color-warning: #d97706;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #94a3b8;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-hover: #94a3b8;
+  --grid-line: rgba(226, 232, 240, 0.7);
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #1d4ed8;
+  --btn-secondary-bg: rgba(37, 99, 235, 0.08);
+  --btn-secondary-border: rgba(37, 99, 235, 0.25);
+  --btn-secondary-text: #2563eb;
+  --btn-secondary-hover: rgba(37, 99, 235, 0.15);
+  --btn-ghost-hover: rgba(241, 245, 249, 0.8);
+  --badge-bg: rgba(241, 245, 249, 0.7);
+  --badge-text: #475569;
+  --code-bg: rgba(248, 250, 252, 0.8);
+  --code-border: rgba(226, 232, 240, 0.8);
+  --modal-overlay: rgba(248, 250, 252, 0.95);
+  --glow-blue: rgba(37, 99, 235, 0.06);
+  --glow-cyan: rgba(8, 145, 178, 0.06);
+}
+
 body {
   margin: 0;
-  background: #0a0e17;
-  color: #e2e8f0;
+  background: var(--color-app);
+  color: var(--text-primary);
   overflow: hidden;
 }
 
@@ -21,7 +97,7 @@ body {
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Scrollbar styling */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -30,29 +106,29 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: var(--scrollbar-hover);
 }
 
-/* Custom range slider */
-input[type="range"] {
+/* Range slider */
+input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
 }
-input[type="range"]::-webkit-slider-runnable-track {
-  background: #1e293b;
+input[type='range']::-webkit-slider-runnable-track {
+  background: var(--color-border);
   height: 4px;
   border-radius: 2px;
 }
-input[type="range"]::-webkit-slider-thumb {
+input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   margin-top: -5px;
-  background: #3b82f6;
+  background: var(--color-primary);
   height: 14px;
   width: 14px;
   border-radius: 50%;
@@ -97,7 +173,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .drop-target-active {
-  outline: 2px dashed #3b82f6;
+  outline: 2px dashed var(--color-primary);
   outline-offset: -2px;
 }
 

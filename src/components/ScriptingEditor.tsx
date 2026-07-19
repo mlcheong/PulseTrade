@@ -122,73 +122,79 @@ export default function ScriptingEditor({ scripts, activeScript, onSelect, onSav
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-[#0a0e17]/95 backdrop-blur-sm flex flex-col slide-in">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
+    <div className="absolute inset-0 z-40 backdrop-blur-sm flex flex-col slide-in" style={{ background: 'var(--modal-overlay)' }}>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
         <div className="flex items-center gap-2">
-          <FileCode className="w-4 h-4 text-blue-400" />
-          <span className="text-sm font-semibold text-slate-100">Scripting Editor</span>
-          <span className="text-[10px] px-1.5 py-0.5 bg-slate-700/40 text-slate-300 rounded uppercase">{language}</span>
+          <FileCode className="w-4 h-4" style={{ color: 'var(--color-primary)' }} />
+          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Scripting Editor</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded uppercase" style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)' }}>{language}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={newScript} className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800/60 rounded transition">
+          <button onClick={newScript} className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition hover:bg-hover" style={{ color: 'var(--text-secondary)' }}>
             <Plus className="w-3.5 h-3.5" /> New
           </button>
-          <button onClick={() => setShowEmailModal(true)} className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800/60 rounded transition">
+          <button onClick={() => setShowEmailModal(true)} className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition hover:bg-hover" style={{ color: 'var(--text-secondary)' }}>
             <Mail className="w-3.5 h-3.5" /> Email Report
           </button>
-          <button onClick={save} className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800/60 rounded transition">
+          <button onClick={save} className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition hover:bg-hover" style={{ color: 'var(--text-secondary)' }}>
             <Save className="w-3.5 h-3.5" /> Save
           </button>
-          <button onClick={run} disabled={running} className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white rounded transition disabled:opacity-50">
+          <button onClick={run} disabled={running} className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-white rounded transition disabled:opacity-50" style={{ background: 'var(--color-success)' }}>
             {running ? <Terminal className="w-3.5 h-3.5 animate-pulse" /> : <Play className="w-3.5 h-3.5" />}
             {running ? 'Running' : 'Run'}
           </button>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800/60 transition">
+          <button onClick={onClose} className="p-1.5 rounded transition hover:bg-hover" style={{ color: 'var(--text-secondary)' }}>
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="w-56 border-r border-slate-800/60 bg-[#0d1320] flex flex-col">
-          <div className="px-3 py-2 border-b border-slate-800/60 text-[10px] uppercase tracking-wider text-slate-500">Saved Scripts</div>
+        <div className="w-56 border-r border-border-base flex flex-col" style={{ background: 'var(--color-panel)' }}>
+          <div className="px-3 py-2 border-b border-border-base text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Saved Scripts</div>
           <div className="flex-1 overflow-y-auto p-1.5">
             {scripts.map((s) => (
               <div
                 key={s.id}
                 onClick={() => { onSelect(s); setCode(s.code); setName(s.name); setLanguage(s.language); setDescription(s.description ?? ''); }}
-                className={`group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition ${
-                  activeScript?.id === s.id ? 'bg-blue-500/10 border border-blue-500/30' : 'hover:bg-slate-800/40 border border-transparent'
-                }`}
+                className="group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition border"
+                style={activeScript?.id === s.id
+                  ? { background: 'var(--btn-secondary-bg)', borderColor: 'var(--btn-secondary-border)' }
+                  : { borderColor: 'transparent' }}
+                onMouseEnter={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'var(--color-hover)'; }}
+                onMouseLeave={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'transparent'; }}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-200 truncate">{s.name}</div>
-                  <div className="text-[10px] text-slate-500">{s.language}</div>
+                  <div className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>{s.name}</div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{s.language}</div>
                 </div>
                 <button
                   onClick={(e) => { e.stopPropagation(); onRemove(s.id); }}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-slate-500 hover:text-rose-400 transition"
+                  className="opacity-0 group-hover:opacity-100 p-1 transition"
+                  style={{ color: 'var(--text-tertiary)' }}
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
               </div>
             ))}
-            {scripts.length === 0 && <div className="text-xs text-slate-500 px-2 py-3">No saved scripts.</div>}
+            {scripts.length === 0 && <div className="text-xs px-2 py-3" style={{ color: 'var(--text-secondary)' }}>No saved scripts.</div>}
           </div>
         </div>
 
         <div className="flex-1 flex flex-col">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-800/60 bg-[#0d1320]">
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="bg-slate-900/60 border border-slate-700/60 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60 w-48"
+              className="bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary w-48 transition"
+              style={{ color: 'var(--text-primary)' }}
               placeholder="Script name"
             />
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as 'python' | 'javascript')}
-              className="bg-slate-900/60 border border-slate-700/60 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60"
+              className="bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary transition"
+              style={{ color: 'var(--text-primary)' }}
             >
               <option value="python">Python</option>
               <option value="javascript">JavaScript</option>
@@ -196,7 +202,8 @@ export default function ScriptingEditor({ scripts, activeScript, onSelect, onSav
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="flex-1 bg-slate-900/60 border border-slate-700/60 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60"
+              className="flex-1 bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary transition"
+              style={{ color: 'var(--text-primary)' }}
               placeholder="Description (optional)"
             />
           </div>
@@ -212,20 +219,17 @@ export default function ScriptingEditor({ scripts, activeScript, onSelect, onSav
             />
           </div>
 
-          <div className="h-44 border-t border-slate-800/60 bg-[#0a0e17] flex flex-col">
-            <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800/60">
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="h-44 border-t border-border-base flex flex-col" style={{ background: 'var(--color-app)' }}>
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-base">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                 <Terminal className="w-3 h-3" /> Console Output
               </div>
-              <button onClick={() => setOutput([])} className="text-[10px] text-slate-500 hover:text-slate-300">Clear</button>
+              <button onClick={() => setOutput([])} className="text-[10px] transition hover:opacity-70" style={{ color: 'var(--text-secondary)' }}>Clear</button>
             </div>
             <div className="flex-1 overflow-y-auto p-2 font-mono text-[11px] leading-relaxed">
-              {output.length === 0 && <div className="text-slate-600">Run a script to see output...</div>}
+              {output.length === 0 && <div style={{ color: 'var(--text-tertiary)' }}>Run a script to see output...</div>}
               {output.map((o, i) => (
-                <div key={i} className={
-                  o.type === 'error' ? 'text-rose-400' :
-                  o.type === 'info' ? 'text-blue-400' : 'text-slate-300'
-                }>{o.text}</div>
+                <div key={i} style={{ color: o.type === 'error' ? 'var(--color-danger)' : o.type === 'info' ? 'var(--color-primary)' : 'var(--text-primary)' }}>{o.text}</div>
               ))}
             </div>
           </div>
@@ -233,27 +237,29 @@ export default function ScriptingEditor({ scripts, activeScript, onSelect, onSav
       </div>
 
       {showEmailModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-96 bg-[#0d1320] border border-slate-700/60 rounded-lg p-4 shadow-2xl slide-in">
+        <div className="absolute inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)' }}>
+          <div className="w-96 border rounded-lg p-4 shadow-2xl slide-in" style={{ background: 'var(--color-panel)', borderColor: 'var(--color-border)' }}>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Send className="w-4 h-4 text-blue-400" />
-                <span className="text-sm font-semibold text-slate-100">Email Report</span>
+                <Send className="w-4 h-4" style={{ color: 'var(--color-primary)' }} />
+                <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Email Report</span>
               </div>
-              <button onClick={() => setShowEmailModal(false)} className="text-slate-500 hover:text-slate-300"><X className="w-4 h-4" /></button>
+              <button onClick={() => setShowEmailModal(false)} style={{ color: 'var(--text-secondary)' }}><X className="w-4 h-4" /></button>
             </div>
-            <p className="text-xs text-slate-400 mb-3">Send the latest script output and alert summary to an email address.</p>
+            <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>Send the latest script output and alert summary to an email address.</p>
             <input
               type="email"
               value={emailTo}
               onChange={(e) => setEmailTo(e.target.value)}
               placeholder="recipient@example.com"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60 mb-3"
+              className="w-full bg-input border border-border-base rounded px-2 py-1.5 text-xs focus:outline-none focus:border-primary transition mb-3"
+              style={{ color: 'var(--text-primary)' }}
             />
             <button
               onClick={sendEmail}
               disabled={!emailTo}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded transition disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white rounded transition disabled:opacity-50"
+              style={{ background: 'var(--color-primary)' }}
             >
               <Send className="w-3.5 h-3.5" /> Send Report
             </button>

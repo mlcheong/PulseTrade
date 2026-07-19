@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Star, Search, Plus, Trash2, Activity, Filter, X } from 'lucide-react';
+import { Star, Search, Plus, Trash2, Activity, Filter } from 'lucide-react';
 import type { Category, ScreenerResult, WatchlistItem } from '../lib/types';
 import { getUniverse, getLatestPrice } from '../lib/marketData';
 import { runScreener } from '../lib/screener';
@@ -15,13 +15,9 @@ interface Props {
 
 type Tab = 'watchlist' | 'screener' | 'indicators';
 
-const SIGNAL_COLORS: Record<string, string> = {
-  breakout: 'text-emerald-400 bg-emerald-500/10',
-  momentum: 'text-blue-400 bg-blue-500/10',
-  oversold: 'text-amber-400 bg-amber-500/10',
-  overbought: 'text-rose-400 bg-rose-500/10',
-  unusual_volume: 'text-purple-400 bg-purple-500/10',
-};
+const inputCls = 'w-full bg-input border border-border-base rounded-md px-2 py-1 text-xs focus:outline-none focus:border-primary transition';
+const labelCls = 'text-[10px] flex flex-col gap-1';
+const mutedCls = 'text-[10px] uppercase tracking-wider';
 
 export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromWatchlist, onSelectSymbol, activeSymbol }: Props) {
   const [tab, setTab] = useState<Tab>('watchlist');
@@ -52,17 +48,18 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
     }, 400);
   };
 
+  const tabBtn = (t: Tab) =>
+    `flex-1 px-3 py-2.5 text-xs font-medium transition-colors ${tab === t ? 'border-b-2' : 'hover:bg-hover'}`;
+
   return (
-    <div className="flex flex-col h-full bg-[#0d1320] border-r border-slate-800/60">
-      {/* Tabs */}
-      <div className="flex border-b border-slate-800/60">
+    <div className="flex flex-col h-full bg-panel border-r border-border-base">
+      <div className="flex border-b border-border-base">
         {([['watchlist', 'Watchlist'], ['screener', 'Screener'], ['indicators', 'Indicators']] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex-1 px-3 py-2.5 text-xs font-medium transition-colors ${
-              tab === t ? 'text-blue-400 border-b-2 border-blue-400 bg-slate-800/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'
-            }`}
+            className={tabBtn(t)}
+            style={tab === t ? { color: 'var(--color-primary)', borderColor: 'var(--color-primary)', background: 'var(--btn-secondary-bg)' } : { color: 'var(--text-secondary)' }}
           >
             {label}
           </button>
@@ -71,44 +68,38 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
 
       {tab === 'watchlist' && (
         <div className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-3 border-b border-slate-800/60">
+          <div className="p-3 border-b border-border-base">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search symbols..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-900/60 border border-slate-700/60 rounded-md focus:outline-none focus:border-blue-500/60 text-slate-200 placeholder-slate-500"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-input border border-border-base rounded-md focus:outline-none focus:border-primary transition"
+                style={{ color: 'var(--text-primary)' }}
               />
             </div>
           </div>
 
           {search && (
             <div className="flex-1 overflow-y-auto px-2 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 px-1 mb-1">Search Results</div>
+              <div className={mutedCls + ' px-1 mb-1'} style={{ color: 'var(--text-secondary)' }}>Search Results</div>
               {filtered.slice(0, 20).map((s) => {
                 const q = getLatestPrice(s.symbol);
                 return (
-                  <div
-                    key={s.symbol}
-                    onClick={() => onSelectSymbol(s.symbol)}
-                    className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-slate-800/40 cursor-pointer group"
-                  >
+                  <div key={s.symbol} onClick={() => onSelectSymbol(s.symbol)} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-hover cursor-pointer group">
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-slate-200 truncate">{s.symbol}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{s.name}</div>
+                      <div className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>{s.symbol}</div>
+                      <div className="text-[10px] truncate" style={{ color: 'var(--text-secondary)' }}>{s.name}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="text-right">
-                        <div className="text-xs font-mono text-slate-300">{q.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
-                        <div className={`text-[10px] font-mono ${q.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        <div className="text-xs font-mono" style={{ color: 'var(--text-primary)' }}>{q.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
+                        <div className="text-[10px] font-mono" style={{ color: q.changePercent >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
                           {q.changePercent >= 0 ? '+' : ''}{q.changePercent.toFixed(2)}%
                         </div>
                       </div>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onAddToWatchlist(s); }}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-700/60 text-slate-400 hover:text-amber-400 transition"
-                      >
+                      <button onClick={(e) => { e.stopPropagation(); onAddToWatchlist(s); }} className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-hover transition" style={{ color: 'var(--text-tertiary)' }}>
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -120,8 +111,8 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
 
           {!search && (
             <div className="flex-1 overflow-y-auto px-2 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 px-1 mb-1 flex items-center gap-1.5">
-                <Star className="w-3 h-3 text-amber-400" /> Favorites ({watchlist.length})
+              <div className={mutedCls + ' px-1 mb-1 flex items-center gap-1.5'} style={{ color: 'var(--text-secondary)' }}>
+                <Star className="w-3 h-3" style={{ color: 'var(--color-warning)' }} /> Favorites ({watchlist.length})
               </div>
               {watchlist.map((item) => {
                 const q = getLatestPrice(item.symbol);
@@ -129,32 +120,34 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
                   <div
                     key={item.id}
                     onClick={() => onSelectSymbol(item.symbol)}
-                    className={`flex items-center justify-between px-2 py-2 rounded cursor-pointer group transition ${
-                      activeSymbol === item.symbol ? 'bg-blue-500/10 border border-blue-500/30' : 'hover:bg-slate-800/40 border border-transparent'
-                    }`}
+                    className="flex items-center justify-between px-2 py-2 rounded cursor-pointer group transition border"
+                    style={activeSymbol === item.symbol
+                      ? { background: 'var(--btn-secondary-bg)', borderColor: 'var(--btn-secondary-border)' }
+                      : { borderColor: 'transparent' }}
+                    onMouseEnter={(e) => { if (activeSymbol !== item.symbol) e.currentTarget.style.background = 'var(--color-hover)'; }}
+                    onMouseLeave={(e) => { if (activeSymbol !== item.symbol) e.currentTarget.style.background = 'transparent'; }}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-slate-100">{item.symbol}</span>
-                        <span className={`text-[9px] px-1 py-0.5 rounded uppercase ${
-                          item.category === 'stock' ? 'bg-blue-500/15 text-blue-300' :
-                          item.category === 'crypto' ? 'bg-amber-500/15 text-amber-300' :
-                          'bg-emerald-500/15 text-emerald-300'
-                        }`}>{item.category}</span>
+                        <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{item.symbol}</span>
+                        <span className="text-[9px] px-1 py-0.5 rounded uppercase" style={{
+                          background: item.category === 'stock' ? 'color-mix(in srgb, var(--color-primary) 15%, transparent)' :
+                            item.category === 'crypto' ? 'color-mix(in srgb, var(--color-warning) 15%, transparent)' :
+                            'color-mix(in srgb, var(--color-success) 15%, transparent)',
+                          color: item.category === 'stock' ? 'var(--color-primary)' :
+                            item.category === 'crypto' ? 'var(--color-warning)' : 'var(--color-success)',
+                        }}>{item.category}</span>
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate">{item.name}</div>
+                      <div className="text-[10px] truncate" style={{ color: 'var(--text-secondary)' }}>{item.name}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="text-right">
-                        <div className="text-xs font-mono text-slate-200">{q.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
-                        <div className={`text-[10px] font-mono ${q.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        <div className="text-xs font-mono" style={{ color: 'var(--text-primary)' }}>{q.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
+                        <div className="text-[10px] font-mono" style={{ color: q.changePercent >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
                           {q.changePercent >= 0 ? '+' : ''}{q.changePercent.toFixed(2)}%
                         </div>
                       </div>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onRemoveFromWatchlist(item.id); }}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition"
-                      >
+                      <button onClick={(e) => { e.stopPropagation(); onRemoveFromWatchlist(item.id); }} className="opacity-0 group-hover:opacity-100 p-1 rounded transition" style={{ color: 'var(--text-tertiary)' }}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -162,7 +155,7 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
                 );
               })}
               {watchlist.length === 0 && (
-                <div className="text-center text-xs text-slate-500 py-8">No favorites yet. Search and add symbols.</div>
+                <div className="text-center text-xs py-8" style={{ color: 'var(--text-secondary)' }}>No favorites yet. Search and add symbols.</div>
               )}
             </div>
           )}
@@ -171,47 +164,35 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
 
       {tab === 'screener' && (
         <div className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-3 border-b border-slate-800/60 space-y-2.5">
+          <div className="p-3 border-b border-border-base space-y-2.5">
             <div className="flex gap-1">
               {(['all', 'stock', 'crypto', 'forex'] as const).map((c) => (
                 <button
                   key={c}
                   onClick={() => setScreenerCat(c)}
-                  className={`px-2 py-1 text-[10px] uppercase rounded transition ${
-                    screenerCat === c ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-slate-800/40 text-slate-400 border border-slate-700/40'
-                  }`}
+                  className="px-2 py-1 text-[10px] uppercase rounded transition border"
+                  style={screenerCat === c
+                    ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)', borderColor: 'var(--btn-secondary-border)' }
+                    : { background: 'var(--color-input)', color: 'var(--text-secondary)', borderColor: 'var(--color-border)' }}
                 >
                   {c}
                 </button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-[10px] text-slate-400 flex flex-col gap-1">
-                Min Volume
-                <input type="number" value={filters.minVolume} onChange={(e) => setFilters({ ...filters, minVolume: +e.target.value })}
-                  className="bg-slate-900/60 border border-slate-700/60 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60" />
-              </label>
-              <label className="text-[10px] text-slate-400 flex flex-col gap-1">
-                Min Change %
-                <input type="number" value={filters.priceChangePct} onChange={(e) => setFilters({ ...filters, priceChangePct: +e.target.value })}
-                  className="bg-slate-900/60 border border-slate-700/60 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60" />
-              </label>
-              <label className="text-[10px] text-slate-400 flex flex-col gap-1">
-                RSI Min
-                <input type="number" value={filters.rsiMin} onChange={(e) => setFilters({ ...filters, rsiMin: +e.target.value })}
-                  className="bg-slate-900/60 border border-slate-700/60 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60" />
-              </label>
-              <label className="text-[10px] text-slate-400 flex flex-col gap-1">
-                RSI Max
-                <input type="number" value={filters.rsiMax} onChange={(e) => setFilters({ ...filters, rsiMax: +e.target.value })}
-                  className="bg-slate-900/60 border border-slate-700/60 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60" />
-              </label>
+              {([
+                ['Min Volume', 'minVolume', filters.minVolume],
+                ['Min Change %', 'priceChangePct', filters.priceChangePct],
+                ['RSI Min', 'rsiMin', filters.rsiMin],
+                ['RSI Max', 'rsiMax', filters.rsiMax],
+              ] as [string, keyof typeof filters, number][]).map(([label, key, val]) => (
+                <label key={key} className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                  {label}
+                  <input type="number" value={val} onChange={(e) => setFilters({ ...filters, [key]: +e.target.value })} className={inputCls} style={{ color: 'var(--text-primary)' }} />
+                </label>
+              ))}
             </div>
-            <select
-              value={filters.signal}
-              onChange={(e) => setFilters({ ...filters, signal: e.target.value })}
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60"
-            >
+            <select value={filters.signal} onChange={(e) => setFilters({ ...filters, signal: e.target.value })} className={inputCls} style={{ color: 'var(--text-primary)' }}>
               <option value="">Any Signal</option>
               <option value="breakout">Breakout</option>
               <option value="momentum">Momentum</option>
@@ -219,11 +200,7 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
               <option value="overbought">Overbought</option>
               <option value="unusual_volume">Unusual Volume</option>
             </select>
-            <button
-              onClick={runScan}
-              disabled={screenerRunning}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded transition disabled:opacity-50"
-            >
+            <button onClick={runScan} disabled={screenerRunning} className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white rounded transition disabled:opacity-50" style={{ background: 'var(--color-primary)' }}>
               {screenerRunning ? <Activity className="w-3.5 h-3.5 animate-pulse" /> : <Filter className="w-3.5 h-3.5" />}
               {screenerRunning ? 'Scanning...' : 'Run Scan'}
             </button>
@@ -232,23 +209,29 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
           <div className="flex-1 overflow-y-auto px-2 py-2">
             {screenerResults.length > 0 ? (
               <>
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 px-1 mb-1">{screenerResults.length} matches</div>
+                <div className={mutedCls + ' px-1 mb-1'} style={{ color: 'var(--text-secondary)' }}>{screenerResults.length} matches</div>
                 {screenerResults.map((r) => (
-                  <div
-                    key={r.symbol}
-                    onClick={() => onSelectSymbol(r.symbol)}
-                    className="px-2 py-2 rounded hover:bg-slate-800/40 cursor-pointer border border-transparent hover:border-slate-700/40"
-                  >
+                  <div key={r.symbol} onClick={() => onSelectSymbol(r.symbol)} className="px-2 py-2 rounded hover:bg-hover cursor-pointer border border-transparent transition">
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-semibold text-slate-100">{r.symbol}</span>
-                        <span className="text-[10px] text-slate-500 ml-1.5">{r.name}</span>
+                        <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{r.symbol}</span>
+                        <span className="text-[10px] ml-1.5" style={{ color: 'var(--text-secondary)' }}>{r.name}</span>
                       </div>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${SIGNAL_COLORS[r.signal]}`}>{r.signalLabel}</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded font-medium" style={{
+                        background: r.signal === 'breakout' ? 'color-mix(in srgb, var(--color-success) 12%, transparent)' :
+                          r.signal === 'oversold' ? 'color-mix(in srgb, var(--color-warning) 12%, transparent)' :
+                          r.signal === 'overbought' ? 'color-mix(in srgb, var(--color-danger) 12%, transparent)' :
+                          r.signal === 'unusual_volume' ? 'color-mix(in srgb, var(--color-accent) 12%, transparent)' :
+                          'color-mix(in srgb, var(--color-primary) 12%, transparent)',
+                        color: r.signal === 'breakout' ? 'var(--color-success)' :
+                          r.signal === 'oversold' ? 'var(--color-warning)' :
+                          r.signal === 'overbought' ? 'var(--color-danger)' :
+                          r.signal === 'unusual_volume' ? 'var(--color-accent)' : 'var(--color-primary)',
+                      }}>{r.signalLabel}</span>
                     </div>
-                    <div className="flex items-center justify-between mt-1 text-[10px] font-mono text-slate-400">
+                    <div className="flex items-center justify-between mt-1 text-[10px] font-mono" style={{ color: 'var(--text-secondary)' }}>
                       <span>${r.price.toFixed(2)}</span>
-                      <span className={r.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                      <span style={{ color: r.changePercent >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
                         {r.changePercent >= 0 ? '+' : ''}{r.changePercent.toFixed(2)}%
                       </span>
                       <span>RSI {r.rsi.toFixed(0)}</span>
@@ -257,7 +240,7 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
                 ))}
               </>
             ) : (
-              <div className="text-center text-xs text-slate-500 py-8">Run a scan to find setups.</div>
+              <div className="text-center text-xs py-8" style={{ color: 'var(--text-secondary)' }}>Run a scan to find setups.</div>
             )}
           </div>
         </div>
@@ -265,8 +248,8 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
 
       {tab === 'indicators' && (
         <div className="flex flex-col flex-1 overflow-hidden">
-          <div className="px-3 py-2 border-b border-slate-800/60">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Drag onto chart</div>
+          <div className="px-3 py-2 border-b border-border-base">
+            <div className={mutedCls} style={{ color: 'var(--text-secondary)' }}>Drag onto chart</div>
           </div>
           <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
             {INDICATOR_LIBRARY.map((ind) => (
@@ -274,14 +257,17 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
                 key={ind.type}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData('indicator-type', ind.type)}
-                className="px-2.5 py-2 rounded border border-slate-700/40 bg-slate-800/30 hover:border-blue-500/40 hover:bg-slate-800/50 cursor-grab active:cursor-grabbing transition group"
+                className="px-2.5 py-2 rounded border bg-elevated cursor-grab active:cursor-grabbing transition group"
+                style={{ borderColor: 'var(--color-border)' }}
+                onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--btn-secondary-border)'; e.currentTarget.style.background = 'var(--color-hover)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-border)'; e.currentTarget.style.background = 'var(--color-elevated)'; }}
               >
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full" style={{ background: ind.color }} />
-                  <span className="text-xs font-medium text-slate-200">{ind.label}</span>
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{ind.label}</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1 leading-snug">{ind.description}</div>
-                <div className="text-[9px] uppercase tracking-wider text-slate-600 mt-1">{ind.pane === 'main' ? 'Overlay' : 'Sub-pane'}</div>
+                <div className="text-[10px] mt-1 leading-snug" style={{ color: 'var(--text-secondary)' }}>{ind.description}</div>
+                <div className="text-[9px] uppercase tracking-wider mt-1" style={{ color: 'var(--text-tertiary)' }}>{ind.pane === 'main' ? 'Overlay' : 'Sub-pane'}</div>
               </div>
             ))}
           </div>
