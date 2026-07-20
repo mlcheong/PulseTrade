@@ -1,6 +1,6 @@
 export type Category = 'stock' | 'crypto' | 'forex';
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
-export type ViewMode = 'single' | 'split';
+export type ViewMode = 'single' | 'split' | 'split_horizontal' | 'quadrant';
 export type Sentiment = 'bullish' | 'bearish' | 'neutral';
 
 export interface Symbol {

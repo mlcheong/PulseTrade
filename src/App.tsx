@@ -35,12 +35,30 @@ const DEFAULT_SECONDARY: PaneState = {
   ],
 };
 
+const DEFAULT_TERTIARY: PaneState = {
+  symbol: 'EURUSD',
+  timeframe: '1D',
+  indicators: [
+    { id: 'ema-2', type: 'ema', params: { period: 20 }, color: '#f59e0b', active: true },
+  ],
+};
+
+const DEFAULT_QUATERNARY: PaneState = {
+  symbol: 'ETH-USD',
+  timeframe: '4h',
+  indicators: [
+    { id: 'rsi-1', type: 'rsi', params: { period: 14 }, color: '#8b5cf6', active: true },
+  ],
+};
+
 export default function App() {
   const { user, loading, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [viewMode, setViewMode] = useState<ViewMode>('single');
   const [primary, setPrimary] = useState<PaneState>(DEFAULT_PRIMARY);
   const [secondary, setSecondary] = useState<PaneState>(DEFAULT_SECONDARY);
+  const [tertiary, setTertiary] = useState<PaneState>(DEFAULT_TERTIARY);
+  const [quaternary, setQuaternary] = useState<PaneState>(DEFAULT_QUATERNARY);
   const [activeSymbol, setActiveSymbol] = useState('AAPL');
   const [showBacktest, setShowBacktest] = useState(false);
   const [showScripting, setShowScripting] = useState(false);
@@ -73,12 +91,16 @@ export default function App() {
     setPrimary((p) => ({ ...p, symbol }));
   };
 
-  const handleSymbolChange = (pane: 'primary' | 'secondary', symbol: string) => {
+  const handleSymbolChange = (pane: 'primary' | 'secondary' | 'tertiary' | 'quaternary', symbol: string) => {
     if (pane === 'primary') {
       setPrimary((p) => ({ ...p, symbol }));
       setActiveSymbol(symbol);
-    } else {
+    } else if (pane === 'secondary') {
       setSecondary((p) => ({ ...p, symbol }));
+    } else if (pane === 'tertiary') {
+      setTertiary((p) => ({ ...p, symbol }));
+    } else {
+      setQuaternary((p) => ({ ...p, symbol }));
     }
   };
 
@@ -169,8 +191,12 @@ export default function App() {
             setViewMode={setViewMode}
             primary={primary}
             secondary={secondary}
+            tertiary={tertiary}
+            quaternary={quaternary}
             setPrimary={setPrimary}
             setSecondary={setSecondary}
+            setTertiary={setTertiary}
+            setQuaternary={setQuaternary}
             onSymbolChange={handleSymbolChange}
           />
 
