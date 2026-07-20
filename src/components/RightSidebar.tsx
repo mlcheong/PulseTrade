@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bell, Newspaper, Layers, Plus, Trash2, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity } from 'lucide-react';
+import { Bell, Newspaper, Layers, Plus, Trash2, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity, PanelRightClose } from 'lucide-react';
 import type { Alert, NewsArticle, WatchlistItem } from '../lib/types';
 import { generateNews, analyzeSentiment, filterNewsForWatchlist } from '../lib/ai';
 import { generateOrderFlow, generateFootprint, getBasePrice } from '../lib/marketData';
@@ -11,13 +11,14 @@ interface Props {
   onRemoveAlert: (id: string) => void;
   onToggleAlert: (id: string, active: boolean) => void;
   activeSymbol: string;
+  onCollapse?: () => void;
 }
 
 type Tab = 'news' | 'alerts' | 'orderflow';
 
 const inputCls = 'w-full bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary transition';
 
-export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAlert, onToggleAlert, activeSymbol }: Props) {
+export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAlert, onToggleAlert, activeSymbol, onCollapse }: Props) {
   const [tab, setTab] = useState<Tab>('news');
   const [newsFilter, setNewsFilter] = useState<'world' | 'watchlist'>('world');
   const [news, setNews] = useState<NewsArticle[]>(() => generateNews(14));
@@ -83,6 +84,16 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
             )}
           </button>
         ))}
+        {onCollapse && (
+          <button
+            onClick={onCollapse}
+            className="px-2 transition hover:bg-hover"
+            style={{ color: 'var(--text-secondary)' }}
+            title="Collapse right sidebar"
+          >
+            <PanelRightClose className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {tab === 'news' && (

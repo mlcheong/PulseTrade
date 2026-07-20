@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { SplitSquareHorizontal, Square, X, Settings2, Eye, EyeOff, Rows2, LayoutGrid } from 'lucide-react';
+import { SplitSquareHorizontal, Square, X, Settings2, Eye, EyeOff, Rows2, LayoutGrid, PanelLeft, PanelRight } from 'lucide-react';
 import type { Indicator, IndicatorType, Timeframe, ViewMode } from '../lib/types';
 import { generateCandles, getUniverse } from '../lib/marketData';
 import { getIndicatorMeta } from '../lib/indicators';
@@ -25,6 +25,10 @@ interface Props {
   setTertiary: (s: PaneState) => void;
   setQuaternary: (s: PaneState) => void;
   onSymbolChange: (pane: PaneKey, symbol: string) => void;
+  leftCollapsed: boolean;
+  rightCollapsed: boolean;
+  onToggleLeft: () => void;
+  onToggleRight: () => void;
 }
 
 const TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
@@ -41,6 +45,7 @@ export default function ChartArea({
   primary, secondary, tertiary, quaternary,
   setPrimary, setSecondary, setTertiary, setQuaternary,
   onSymbolChange,
+  leftCollapsed, rightCollapsed, onToggleLeft, onToggleRight,
 }: Props) {
   const [activePane, setActivePane] = useState<PaneKey>('primary');
   const [showIndicatorPanel, setShowIndicatorPanel] = useState(false);
@@ -252,6 +257,15 @@ export default function ChartArea({
   return (
     <div className="flex flex-col h-full bg-app">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base bg-panel flex-shrink-0">
+        <button
+          onClick={onToggleLeft}
+          className="flex items-center justify-center p-1 rounded transition hover:bg-hover"
+          style={{ color: leftCollapsed ? 'var(--color-primary)' : 'var(--text-secondary)' }}
+          title={leftCollapsed ? 'Expand left sidebar' : 'Collapse left sidebar'}
+        >
+          <PanelLeft className="w-4 h-4" />
+        </button>
+
         <div className="flex items-center gap-0.5 rounded p-0.5" style={{ background: 'var(--color-input)' }}>
           {LAYOUT_OPTIONS.map(({ mode, label, icon: Icon }) => (
             <button
@@ -268,6 +282,17 @@ export default function ChartArea({
         </div>
         <div className="text-[10px] ml-2 hidden lg:block" style={{ color: 'var(--text-secondary)' }}>
           Drop indicators from the left Indicators tab onto any chart.
+        </div>
+
+        <div className="ml-auto">
+          <button
+            onClick={onToggleRight}
+            className="flex items-center justify-center p-1 rounded transition hover:bg-hover"
+            style={{ color: rightCollapsed ? 'var(--color-primary)' : 'var(--text-secondary)' }}
+            title={rightCollapsed ? 'Expand right sidebar' : 'Collapse right sidebar'}
+          >
+            <PanelRight className="w-4 h-4" />
+          </button>
         </div>
       </div>
 

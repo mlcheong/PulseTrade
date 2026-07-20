@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Star, Search, Plus, Trash2, Activity, Filter } from 'lucide-react';
+import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose } from 'lucide-react';
 import type { Category, ScreenerResult, WatchlistItem } from '../lib/types';
 import { getUniverse, getLatestPrice } from '../lib/marketData';
 import { runScreener } from '../lib/screener';
@@ -11,6 +11,7 @@ interface Props {
   onRemoveFromWatchlist: (id: string) => void;
   onSelectSymbol: (symbol: string) => void;
   activeSymbol: string;
+  onCollapse?: () => void;
 }
 
 type Tab = 'watchlist' | 'screener' | 'indicators';
@@ -19,7 +20,7 @@ const inputCls = 'w-full bg-input border border-border-base rounded-md px-2 py-1
 const labelCls = 'text-[10px] flex flex-col gap-1';
 const mutedCls = 'text-[10px] uppercase tracking-wider';
 
-export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromWatchlist, onSelectSymbol, activeSymbol }: Props) {
+export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromWatchlist, onSelectSymbol, activeSymbol, onCollapse }: Props) {
   const [tab, setTab] = useState<Tab>('watchlist');
   const [search, setSearch] = useState('');
   const [screenerCat, setScreenerCat] = useState<Category | 'all'>('all');
@@ -64,6 +65,16 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
             {label}
           </button>
         ))}
+        {onCollapse && (
+          <button
+            onClick={onCollapse}
+            className="px-2 transition hover:bg-hover"
+            style={{ color: 'var(--text-secondary)' }}
+            title="Collapse left sidebar"
+          >
+            <PanelLeftClose className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {tab === 'watchlist' && (
