@@ -25,8 +25,11 @@ import {
   trendline,
   detectCandlestickPatterns,
   multiTimeframe,
+  INDICATOR_LIBRARY,
 } from '../lib/indicators';
 import { useTheme } from '../lib/theme';
+
+const INDICATOR_META_MAP = Object.fromEntries(INDICATOR_LIBRARY.map((i) => [i.type, i]));
 
 interface Props {
   candles: Candle[];
@@ -251,6 +254,28 @@ export default function CandlestickChart({ candles, indicators, symbol, onDropIn
     >
       <div className="absolute top-2 left-3 z-10 text-xs font-semibold pointer-events-none" style={{ color: 'var(--text-primary)' }}>
         {symbol}
+      </div>
+      {/* Indicator label tags */}
+      <div className="absolute top-7 left-3 z-10 flex flex-wrap gap-1.5 pointer-events-none max-w-[70%]">
+        {indicators.filter((i) => i.active).map((ind) => {
+          const meta = INDICATOR_META_MAP[ind.type];
+          const paramStr = meta?.params.map((p) => `${p.label}: ${ind.params[p.key] ?? p.default}`).join(' · ') || '';
+          return (
+            <span
+              key={ind.id}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium"
+              style={{
+                background: 'color-mix(in srgb, ' + ind.color + ' 18%, transparent)',
+                color: ind.color,
+                border: '1px solid color-mix(in srgb, ' + ind.color + ' 35%, transparent)',
+              }}
+            >
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: ind.color }} />
+              {meta?.label ?? ind.type}
+              {paramStr && <span style={{ opacity: 0.7 }}>{paramStr}</span>}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

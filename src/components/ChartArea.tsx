@@ -49,6 +49,7 @@ export default function ChartArea({
 }: Props) {
   const [activePane, setActivePane] = useState<PaneKey>('primary');
   const [showIndicatorPanel, setShowIndicatorPanel] = useState(false);
+  const [newlyAddedId, setNewlyAddedId] = useState<string | null>(null);
   const [symbolSearch, setSymbolSearch] = useState<PaneKey | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -79,6 +80,10 @@ export default function ChartArea({
       active: true,
     };
     paneSetters[pane]({ ...paneStates[pane], indicators: [...paneStates[pane].indicators, newInd] });
+    setActivePane(pane);
+    setShowIndicatorPanel(true);
+    setNewlyAddedId(newInd.id);
+    setTimeout(() => setNewlyAddedId(null), 2500);
   };
 
   const toggleIndicator = (pane: PaneKey, id: string) => {
@@ -189,8 +194,16 @@ export default function ChartArea({
             {state.indicators.length === 0 && <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>No indicators. Drag from the Indicators tab.</div>}
             {state.indicators.map((ind) => {
               const m = getIndicatorMeta(ind.type);
+              const isNew = newlyAddedId === ind.id;
               return (
-                <div key={ind.id} className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-hover group">
+                <div
+                  key={ind.id}
+                  className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-hover group transition"
+                  style={isNew ? {
+                    background: 'color-mix(in srgb, var(--color-primary) 18%, transparent)',
+                    boxShadow: '0 0 0 1px var(--color-primary)',
+                  } : undefined}
+                >
                   <span className="w-2 h-2 rounded-full" style={{ background: ind.color }} />
                   <span className="text-xs flex-1" style={{ color: 'var(--text-primary)' }}>{m?.label}</span>
                   {m?.params.map((p) => (
