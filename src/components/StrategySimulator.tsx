@@ -5,12 +5,16 @@ import { javascript } from '@codemirror/lang-javascript';
 import { oneDark } from '@codemirror/theme-one-dark';
 import {
   Play, Save, Plus, Trash2, X, Terminal, FlaskConical, TrendingUp, TrendingDown,
-  Activity, BarChart3, AlertCircle, FileCode, ChevronRight,
+  Activity, BarChart3, AlertCircle, FileCode, BookOpen, ChevronDown, ChevronRight,
+  Code2, Layers,
 } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, ReferenceLine } from 'recharts';
 import type { UserScript } from '../lib/types';
 import { useTheme } from '../lib/theme';
-import { runStrategySimulation, STRATEGY_EXAMPLES, type SimResult, type SimConfig } from '../lib/strategySimulator';
+import {
+  runStrategySimulation, STRATEGY_EXAMPLES, FRAMEWORKS, CUSTOM_API_DOCS,
+  type SimResult, type SimConfig, type BacktestFramework, type ApiEndpoint,
+} from '../lib/strategySimulator';
 
 interface Props {
   scripts: UserScript[];
@@ -39,18 +43,21 @@ export default function StrategySimulator({
   const [code, setCode] = useState(activeScript?.code ?? STRATEGY_EXAMPLES.python);
   const [name, setName] = useState(activeScript?.name ?? 'SMA Crossover');
   const [language, setLanguage] = useState<'python' | 'javascript'>(activeScript?.language ?? 'python');
+  const [framework, setFramework] = useState<BacktestFramework>('custom');
   const [config, setConfig] = useState<SimConfig>(DEFAULT_CONFIG);
   const [result, setResult] = useState<SimResult | null>(null);
   const [running, setRunning] = useState(false);
-  const [activeTab, setActiveTab] = useState<'results' | 'trades' | 'console'>('results');
+  const [activeTab, setActiveTab] = useState<'results' | 'trades' | 'console' | 'docs'>('results');
+  const [expandedEndpoints, setExpandedEndpoints] = useState<Set<string>>(new Set(['on_bar']));
 
   const extensions = useMemo(() => (language === 'python' ? [python()] : [javascript()]), [language]);
+  const activeFramework = FRAMEWORKS.find((f) => f.id === framework)!;
 
   const run = () => {
     setRunning(true);
     setActiveTab('results');
     setTimeout(() => {
-      const r = runStrategySimulation(code, language, config);
+      const r = runStrategySimulation(code, language, config, framework);
       setResult(r);
       setRunning(false);
     }, 600);
@@ -58,17 +65,44 @@ export default function StrategySimulator({
 
   const save = async () => {
     if (activeScript) {
-      await onUpdateScript(activeScript.id, { name, code, description: `Strategy: ${config.symbol} ${config.timeframe}` });
+      await onUpdateScript(activeScript.id, { name, code, description: `Strategy: ${config.symbol} ${config.timeframe} (${framework})` });
     } else {
-      const s = await onSaveScript({ name, language, code, description: `Strategy: ${config.symbol} ${config.timeframe}` });
+      const s = await onSaveScript({ name, language, code, description: `Strategy: ${config.symbol} ${config.timeframe} (${framework})` });
       if (s) onSelectScript(s);
     }
   };
 
+  const loadFrameworkTemplate = (fw: BacktestFramework) => {
+    setFramework(fw);
+    if (fw === 'custom') {
+      setLanguage('python');
+      setCode(STRATEGY_EXAMPLES.python);
+      setName('SMA Crossover');
+    } else if (fw === 'backtrader') {
+      setLanguage('python');
+      setCode(STRATEGY_EXAMPLES.backtrader);
+      setName('Backtrader SMA Cross');
+    } else if (fw === 'zipline') {
+      setLanguage('python');
+      setCode(STRATEGY_EXAMPLES.zipline);
+      setName('Zipline RSI Reversion');
+    }
+  };
+
   const loadExample = (lang: 'python' | 'javascript') => {
+    setFramework('custom');
     setLanguage(lang);
     setCode(lang === 'python' ? STRATEGY_EXAMPLES.python : STRATEGY_EXAMPLES.javascript);
     setName(lang === 'python' ? 'SMA Crossover' : 'RSI Mean Reversion');
+  };
+
+  const toggleEndpoint = (name: string) => {
+    setExpandedEndpoints((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   };
 
   const equityData = useMemo(
@@ -84,15 +118,18 @@ export default function StrategySimulator({
   };
   const axisColor = theme === 'dark' ? '#475569' : '#94a3b8';
   const gridColor = theme === 'dark' ? '#1e293b' : '#e2e8f0';
-
   const m = result?.metrics;
 
   return (
     <div className="absolute inset-0 z-40 backdrop-blur-sm flex flex-col slide-in" style={{ background: 'var(--modal-overlay)' }}>
+      {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
         <div className="flex items-center gap-2">
           <FlaskConical className="w-4 h-4" style={{ color: 'var(--color-warning)' }} />
           <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Strategy Simulator</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded uppercase" style={{ background: 'color-mix(in srgb, ' + activeFramework.color + ' 15%, transparent)', color: activeFramework.color }}>
+            {activeFramework.label}
+          </span>
           <span className="text-[10px] px-1.5 py-0.5 rounded uppercase" style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)' }}>{language}</span>
           {result && !result.error && (
             <span className="text-[10px] px-1.5 py-0.5 rounded" style={{
@@ -128,7 +165,7 @@ export default function StrategySimulator({
         <div className="w-52 border-r border-border-base flex flex-col flex-shrink-0" style={{ background: 'var(--color-panel)' }}>
           <div className="px-3 py-2 border-b border-border-base text-[10px] uppercase tracking-wider flex items-center justify-between" style={{ color: 'var(--text-secondary)' }}>
             <span>Saved Strategies</span>
-            <button onClick={() => { setCode(STRATEGY_EXAMPLES.python); setName('New Strategy'); setLanguage('python'); }} style={{ color: 'var(--text-secondary)' }}>
+            <button onClick={() => { setCode(STRATEGY_EXAMPLES.python); setName('New Strategy'); setLanguage('python'); setFramework('custom'); }} style={{ color: 'var(--text-secondary)' }}>
               <Plus className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -154,6 +191,29 @@ export default function StrategySimulator({
               </div>
             ))}
             {scripts.length === 0 && <div className="text-xs px-2 py-3" style={{ color: 'var(--text-secondary)' }}>No saved strategies.</div>}
+          </div>
+
+          {/* Framework selector */}
+          <div className="border-t border-border-base p-2">
+            <div className="text-[10px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>Framework</div>
+            <div className="space-y-1">
+              {FRAMEWORKS.map((fw) => (
+                <button
+                  key={fw.id}
+                  onClick={() => loadFrameworkTemplate(fw.id)}
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition border"
+                  style={framework === fw.id
+                    ? { background: 'color-mix(in srgb, ' + fw.color + ' 12%, transparent)', borderColor: 'color-mix(in srgb, ' + fw.color + ' 40%, transparent)' }
+                    : { borderColor: 'transparent' }}
+                >
+                  <Layers className="w-3.5 h-3.5 flex-shrink-0" style={{ color: fw.color }} />
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{fw.label}</div>
+                    <div className="text-[9px] truncate" style={{ color: 'var(--text-secondary)' }}>{fw.language}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -222,7 +282,12 @@ export default function StrategySimulator({
         {/* Results panel */}
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
-            {([['results', 'Results', BarChart3], ['trades', 'Trades', TrendingUp], ['console', 'Console', Terminal]] as [typeof activeTab, string, typeof Terminal][]).map(([t, label, Icon]) => (
+            {([
+              ['results', 'Results', BarChart3],
+              ['trades', 'Trades', TrendingUp],
+              ['console', 'Console', Terminal],
+              ['docs', 'API Docs', BookOpen],
+            ] as [typeof activeTab, string, typeof Terminal][]).map(([t, label, Icon]) => (
               <button
                 key={t}
                 onClick={() => setActiveTab(t)}
@@ -237,16 +302,18 @@ export default function StrategySimulator({
           </div>
 
           <div className="flex-1 overflow-y-auto p-4">
-            {!result && !running && (
+            {/* Empty state */}
+            {!result && !running && activeTab !== 'docs' && (
               <div className="flex flex-col items-center justify-center h-full" style={{ color: 'var(--text-secondary)' }}>
                 <FlaskConical className="w-12 h-12 mb-3 opacity-30" />
                 <div className="text-sm font-medium mb-1">Strategy Simulator</div>
                 <div className="text-xs max-w-md text-center" style={{ color: 'var(--text-tertiary)' }}>
-                  Write a trading strategy in Python or JavaScript using order_buy(), order_sell(), limit_buy(), limit_sell(), stop_loss(), and take_profit() functions. Click Run Simulation to backtest against historical data.
+                  Select a framework, write a trading strategy, and click Run Simulation to backtest against historical data. Check the API Docs tab for the full reference.
                 </div>
               </div>
             )}
 
+            {/* Running state */}
             {running && (
               <div className="flex flex-col items-center justify-center h-full" style={{ color: 'var(--text-secondary)' }}>
                 <Activity className="w-12 h-12 mb-3 animate-pulse" style={{ color: 'var(--color-warning)' }} />
@@ -254,7 +321,8 @@ export default function StrategySimulator({
               </div>
             )}
 
-            {result?.error && (
+            {/* Error */}
+            {result?.error && activeTab !== 'docs' && (
               <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg text-xs" style={{ background: 'color-mix(in srgb, var(--color-danger) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--color-danger) 35%, transparent)', color: 'var(--color-danger)' }}>
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <div>
@@ -264,6 +332,7 @@ export default function StrategySimulator({
               </div>
             )}
 
+            {/* Results tab */}
             {result && !result.error && activeTab === 'results' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -319,6 +388,7 @@ export default function StrategySimulator({
               </div>
             )}
 
+            {/* Trades tab */}
             {result && !result.error && activeTab === 'trades' && (
               <div>
                 <div className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--text-secondary)' }}>Trade Log ({result.fills.length} fills)</div>
@@ -360,6 +430,7 @@ export default function StrategySimulator({
               </div>
             )}
 
+            {/* Console tab */}
             {result && activeTab === 'console' && (
               <div className="font-mono text-[11px] leading-relaxed space-y-0.5">
                 {result.logs.map((l, i) => (
@@ -368,6 +439,73 @@ export default function StrategySimulator({
                   </div>
                 ))}
                 {result.logs.length === 0 && <div style={{ color: 'var(--text-tertiary)' }}>No output. Run the simulation to see logs.</div>}
+              </div>
+            )}
+
+            {/* API Docs tab (Swagger-style) */}
+            {activeTab === 'docs' && (
+              <div className="space-y-4">
+                {/* Framework overview */}
+                <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Code2 className="w-4 h-4" style={{ color: activeFramework.color }} />
+                    <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{activeFramework.label} Framework</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded uppercase" style={{ background: 'color-mix(in srgb, ' + activeFramework.color + ' 15%, transparent)', color: activeFramework.color }}>
+                      {activeFramework.language}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed mb-2" style={{ color: 'var(--text-secondary)' }}>{activeFramework.description}</p>
+                  {framework === 'custom' && (
+                    <div className="mt-3 p-3 rounded-lg" style={{ background: 'color-mix(in srgb, var(--color-warning) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--color-warning) 25%, transparent)' }}>
+                      <div className="text-xs font-medium mb-1" style={{ color: 'var(--color-warning)' }}>Quick Start</div>
+                      <pre className="text-[11px] font-mono whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{`def on_bar(candle, i, sma, ema, rsi):
+    # Your logic here
+    if sma(10) > sma(30):
+        order_buy("Golden cross")
+        set_stop_loss(2)
+        set_take_profit(5)`}</pre>
+                    </div>
+                  )}
+                </div>
+
+                {/* Swagger-style endpoints */}
+                {framework === 'custom' ? (
+                  <>
+                    {CUSTOM_API_DOCS.map((section) => (
+                      <div key={section.section}>
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="h-px flex-1" style={{ background: 'var(--color-border)' }} />
+                          <span className="text-[10px] uppercase tracking-wider px-2" style={{ color: 'var(--text-secondary)' }}>{section.section}</span>
+                          <div className="h-px flex-1" style={{ background: 'var(--color-border)' }} />
+                        </div>
+                        {section.endpoints.map((ep) => (
+                          <EndpointCard key={ep.name} ep={ep} expanded={expandedEndpoints.has(ep.name)} onToggle={() => toggleEndpoint(ep.name)} />
+                        ))}
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <div className="border rounded-lg p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+                    <div className="text-xs font-medium mb-2" style={{ color: 'var(--text-primary)' }}>{activeFramework.label} API Reference</div>
+                    <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
+                      {activeFramework.label} is a Python-native framework. The full API documentation is available at the official site. The simulator extracts your strategy logic and runs it through the Custom engine for visualization.
+                    </p>
+                    <div className="space-y-2">
+                      {getFrameworkApiSummary(framework).map((item) => (
+                        <div key={item.name} className="flex items-start gap-2 text-xs">
+                          <span className="font-mono px-1.5 py-0.5 rounded text-[10px] flex-shrink-0" style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)' }}>{item.kind}</span>
+                          <div>
+                            <span className="font-mono font-medium" style={{ color: 'var(--text-primary)' }}>{item.name}</span>
+                            <span className="ml-2" style={{ color: 'var(--text-secondary)' }}>{item.desc}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <a href={activeFramework.docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 mt-3 text-xs font-medium transition hover:opacity-70" style={{ color: activeFramework.color }}>
+                      Official Documentation <ChevronRight className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -400,6 +538,53 @@ function StatRow({ label, value, color }: { label: string; value: string; color?
   );
 }
 
+function EndpointCard({ ep, expanded, onToggle }: { ep: ApiEndpoint; expanded: boolean; onToggle: () => void }) {
+  const methodColor = ep.method === 'GET' ? 'var(--color-primary)' : ep.method === 'POST' ? 'var(--color-success)' : 'var(--color-warning)';
+  return (
+    <div className="border rounded-lg mb-2 overflow-hidden" style={{ borderColor: 'var(--color-border)', background: 'var(--color-input)' }}>
+      <button onClick={onToggle} className="w-full flex items-center gap-2 px-3 py-2.5 text-left transition hover:bg-hover">
+        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded font-bold flex-shrink-0" style={{ background: 'color-mix(in srgb, ' + methodColor + ' 15%, transparent)', color: methodColor }}>
+          {ep.method}
+        </span>
+        <span className="font-mono text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{ep.signature}</span>
+        <span className="text-[10px] ml-2 flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>{ep.description}</span>
+        {expanded ? <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--text-secondary)' }} /> : <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--text-secondary)' }} />}
+      </button>
+      {expanded && (
+        <div className="px-3 pb-3 space-y-2.5">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{ep.description}</p>
+          {ep.params.length > 0 && (
+            <div>
+              <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Parameters</div>
+              <div className="space-y-1">
+                {ep.params.map((p) => (
+                  <div key={p.name} className="flex items-start gap-2 text-xs">
+                    <span className="font-mono font-medium flex-shrink-0" style={{ color: 'var(--text-primary)' }}>{p.name}</span>
+                    <span className="font-mono text-[10px] px-1 py-0.5 rounded flex-shrink-0" style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)' }}>{p.type}</span>
+                    {p.required && <span className="text-[9px] px-1 py-0.5 rounded flex-shrink-0" style={{ background: 'color-mix(in srgb, var(--color-danger) 15%, transparent)', color: 'var(--color-danger)' }}>required</span>}
+                    <span style={{ color: 'var(--text-secondary)' }}>{p.description}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Returns</div>
+            <div className="flex items-start gap-2 text-xs">
+              <span className="font-mono text-[10px] px-1 py-0.5 rounded flex-shrink-0" style={{ background: 'var(--badge-bg)', color: 'var(--badge-text)' }}>{ep.returns.type}</span>
+              <span style={{ color: 'var(--text-secondary)' }}>{ep.returns.description}</span>
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Example</div>
+            <pre className="text-[11px] font-mono p-2 rounded-lg overflow-x-auto" style={{ background: 'var(--color-app)', color: 'var(--text-primary)', border: '1px solid var(--color-border)' }}>{ep.example}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function orderTypeStyle(type: string): React.CSSProperties {
   if (type.includes('buy')) return { background: 'color-mix(in srgb, var(--color-success) 15%, transparent)', color: 'var(--color-success)' };
   if (type.includes('sell')) return { background: 'color-mix(in srgb, var(--color-danger) 15%, transparent)', color: 'var(--color-danger)' };
@@ -415,4 +600,37 @@ function countOrderTypes(result: SimResult): { type: string; count: number }[] {
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return Array.from(counts.entries()).map(([type, count]) => ({ type, count }));
+}
+
+function getFrameworkApiSummary(framework: BacktestFramework): { kind: string; name: string; desc: string }[] {
+  if (framework === 'backtrader') {
+    return [
+      { kind: 'class', name: 'bt.Strategy', desc: 'Base class to extend for your strategy' },
+      { kind: 'method', name: '__init__(self)', desc: 'Define indicators (e.g. bt.indicators.SMA)' },
+      { kind: 'method', name: 'next(self)', desc: 'Called per bar — issue self.buy() / self.sell()' },
+      { kind: 'class', name: 'bt.Cerebro', desc: 'Engine: addstrategy(), adddata(), run()' },
+      { kind: 'attr', name: 'self.params', desc: 'Tuple of strategy parameters' },
+      { kind: 'attr', name: 'self.position', desc: 'Current position object' },
+      { kind: 'method', name: 'self.buy()', desc: 'Market buy order' },
+      { kind: 'method', name: 'self.sell()', desc: 'Market sell order' },
+      { kind: 'method', name: 'self.close()', desc: 'Close current position' },
+      { kind: 'func', name: 'run()', desc: 'Entry point: configure Cerebro and start backtest' },
+    ];
+  }
+  if (framework === 'zipline') {
+    return [
+      { kind: 'func', name: 'initialize(context)', desc: 'Called once at start — set up assets and params' },
+      { kind: 'func', name: 'handle_data(context, data)', desc: 'Called per bar — trading logic' },
+      { kind: 'func', name: 'order(asset, amount)', desc: 'Place a market order' },
+      { kind: 'func', name: 'order_target(asset, target)', desc: 'Order to reach target position' },
+      { kind: 'func', name: 'order_target_percent(asset, pct)', desc: 'Order to reach target portfolio %' },
+      { kind: 'func', name: 'record(**kwargs)', desc: 'Record values for charting' },
+      { kind: 'func', name: 'symbol(ticker)', desc: 'Look up a security by symbol' },
+      { kind: 'func', name: 'schedule_function(func, ...)', desc: 'Schedule custom trading functions' },
+      { kind: 'attr', name: 'context.portfolio', desc: 'Portfolio with positions and capital' },
+      { kind: 'attr', name: 'data.current(asset, field)', desc: 'Current bar value for a field' },
+      { kind: 'attr', name: 'data.history(asset, field, n, freq)', desc: 'Historical window of values' },
+    ];
+  }
+  return [];
 }
