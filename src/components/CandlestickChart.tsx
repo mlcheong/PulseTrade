@@ -3,276 +3,214 @@ import {
   createChart,
   ColorType,
   CrosshairMode,
-  CandlestickSeries,
-  HistogramSeries,
-  LineSeries,
-  createSeriesMarkers,
-  LineStyle,
   type IChartApi,
   type ISeriesApi,
   type LineData,
   type HistogramData,
   type Time,
 } from 'lightweight-charts';
-import type { Candle, Indicator } from '../lib/types';
-import {
-  sma,
-  ema,
-  bollinger,
-  rsi,
-  macd,
-  findSupportResistance,
-  trendline,
-  detectCandlestickPatterns,
-  multiTimeframe,
-  INDICATOR_LIBRARY,
-} from '../lib/indicators';
-import { useTheme } from '../lib/theme';
-
-const INDICATOR_META_MAP = Object.fromEntries(INDICATOR_LIBRARY.map((i) => [i.type, i]));
+import type { Candle, IndicatorInstance, IndicatorResult } from '../lib/indicators';
+import { computeIndicator, INDICATOR_META_MAP } from '../lib/indicators';
 
 interface Props {
   candles: Candle[];
-  indicators: Indicator[];
-  symbol: string;
-  onDropIndicator?: (type: Indicator['type']) => void;
-  isDropTarget?: boolean;
+  indicators: IndicatorInstance[];
+  onDropIndicator: (type: IndicatorInstance['type']) => void;
+  newlyAddedId: string | null;
 }
 
-function readVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+interface PaneState {
+  chart: IChartApi;
+  overlaySeries: ISeriesApi<'Line'>[];
+  subChart?: IChartApi;
+  subSeries?: ISeriesApi<'Line'>[];
+  subHist?: ISeriesApi<'Histogram'>;
 }
 
-export default function CandlestickChart({ candles, indicators, symbol, onDropIndicator, isDropTarget }: Props) {
+export default function CandlestickChart({ candles, indicators, onDropIndicator, newlyAddedId }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const mainSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
-  const overlayRefs = useRef<ISeriesApi<'Line'>[]>([]);
-  const subPaneIndexRef = useRef<number | null>(null);
-  const subSeriesRefs = useRef<ISeriesApi<'Line' | 'Histogram'>[]>([]);
-  const markersRef = useRef<ReturnType<typeof createSeriesMarkers<Time>> | null>(null);
-  const { theme } = useTheme();
+  const mainChartRef = useRef<IChartApi | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const paneStatesRef = useRef<Map<string, PaneState>>(new Map());
+  void newlyAddedId;
 
-  // Create chart + recreate on theme change
+  // Create main chart once
   useEffect(() => {
     if (!containerRef.current) return;
-    const textColor = readVar('--text-secondary');
-    const gridColor = readVar('--grid-line');
-    const borderColor = readVar('--color-border');
-    const crossColor = readVar('--text-tertiary');
     const chart = createChart(containerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: textColor || '#94a3b8',
-        fontSize: 11,
-        fontFamily: 'Inter, sans-serif',
+        background: { type: ColorType.Solid, color: '#0f172a' },
+        textColor: '#cbd5e1',
       },
       grid: {
-        vertLines: { color: gridColor || 'rgba(30,41,59,0.5)' },
-        horzLines: { color: gridColor || 'rgba(30,41,59,0.5)' },
+        vertLines: { color: '#1e293b' },
+        horzLines: { color: '#1e293b' },
       },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: crossColor || '#475569', labelBackgroundColor: borderColor || '#1e293b' },
-        horzLine: { color: crossColor || '#475569', labelBackgroundColor: borderColor || '#1e293b' },
-      },
-      rightPriceScale: { borderColor: borderColor || '#1e293b', scaleMargins: { top: 0.1, bottom: 0.25 } },
-      timeScale: { borderColor: borderColor || '#1e293b', timeVisible: true, secondsVisible: false },
-      autoSize: true,
+      crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#334155' },
+      timeScale: { borderColor: '#334155', timeVisible: false },
+      width: containerRef.current.clientWidth,
+      height: containerRef.current.clientHeight,
     });
-    chartRef.current = chart;
+    mainChartRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
+    const candleSeries = chart.addCandlestickSeries({
       upColor: '#22c55e',
       downColor: '#ef4444',
-      borderUpColor: '#22c55e',
-      borderDownColor: '#ef4444',
+      borderVisible: false,
       wickUpColor: '#22c55e',
       wickDownColor: '#ef4444',
     });
-    mainSeriesRef.current = candleSeries;
+    candleSeriesRef.current = candleSeries;
 
-    const volSeries = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-    });
-    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-    volumeSeriesRef.current = volSeries;
+    const handleResize = () => {
+      if (containerRef.current && mainChartRef.current) {
+        mainChartRef.current.applyOptions({
+          width: containerRef.current.clientWidth,
+          height: containerRef.current.clientHeight,
+        });
+      }
+    };
+    window.addEventListener('resize', handleResize);
 
     return () => {
+      window.removeEventListener('resize', handleResize);
       chart.remove();
-      chartRef.current = null;
-      mainSeriesRef.current = null;
-      volumeSeriesRef.current = null;
-      overlayRefs.current = [];
-      subPaneIndexRef.current = null;
-      subSeriesRefs.current = [];
-      markersRef.current = null;
+      mainChartRef.current = null;
+      candleSeriesRef.current = null;
+      paneStatesRef.current.clear();
     };
-  }, [theme]);
+  }, []);
 
+  // Update candle data
   useEffect(() => {
-    if (!mainSeriesRef.current || !candles.length) return;
-    mainSeriesRef.current.setData(
-      candles.map((c) => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close })),
+    if (!candleSeriesRef.current || candles.length === 0) return;
+    candleSeriesRef.current.setData(
+      candles.map((c) => ({
+        time: c.time as Time,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })),
     );
-    if (volumeSeriesRef.current) {
-      volumeSeriesRef.current.setData(
-        candles.map((c) => ({
-          time: c.time as Time,
-          value: c.volume,
-          color: c.close >= c.open ? 'rgba(34, 197, 94, 0.4)' : 'rgba(239, 68, 68, 0.4)',
-        })) as HistogramData[],
-      );
-    }
-    chartRef.current?.timeScale().fitContent();
   }, [candles]);
 
+  // Recompute and render indicators
   useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || !mainSeriesRef.current || !candles.length) return;
+    const chart = mainChartRef.current;
+    if (!chart || candles.length === 0) return;
 
-    for (const s of overlayRefs.current) {
-      try { chart.removeSeries(s); } catch { /* noop */ }
-    }
-    overlayRefs.current = [];
-    if (markersRef.current) {
-      try { markersRef.current.setMarkers([]); } catch { /* noop */ }
-      markersRef.current = null;
-    }
+    // Clear previous series
+    paneStatesRef.current.forEach((ps) => {
+      ps.overlaySeries.forEach((s) => {
+        try { chart.removeSeries(s); } catch { /* already removed */ }
+      });
+      ps.subChart?.remove();
+    });
+    paneStatesRef.current.clear();
 
-    // Reset sub pane: remove its series (pane auto-removes when empty)
-    for (const s of subSeriesRefs.current) {
-      try { chart.removeSeries(s); } catch { /* noop */ }
-    }
-    subSeriesRefs.current = [];
-    subPaneIndexRef.current = null;
+    const activeIndicators = indicators.filter((i) => i.active);
 
-    const needSubPane = indicators.some((i) => i.active && ['rsi', 'macd', 'volume'].includes(i.type));
-    if (needSubPane) {
-      const pane = chart.addPane(true);
-      subPaneIndexRef.current = pane.paneIndex();
-    }
+    activeIndicators.forEach((ind) => {
+      const meta = INDICATOR_META_MAP[ind.type];
+      const result: IndicatorResult = computeIndicator(ind, candles);
 
-    for (const ind of indicators) {
-      if (!ind.active) continue;
-
-      if (ind.type === 'sma') {
-        const period = ind.params.period ?? 20;
-        const vals = sma(candles, period);
-        const line = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-        line.setData(vals.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        overlayRefs.current.push(line);
-      } else if (ind.type === 'ema') {
-        const period = ind.params.period ?? 12;
-        const vals = ema(candles, period);
-        const line = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-        line.setData(vals.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        overlayRefs.current.push(line);
-      } else if (ind.type === 'bollinger') {
-        const { mid, upper, lower } = bollinger(candles, ind.params.period ?? 20, ind.params.stdDev ?? 2);
-        const up = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-        const lo = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-        const md = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false });
-        up.setData(upper.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        lo.setData(lower.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        md.setData(mid.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        overlayRefs.current.push(up, lo, md);
-      } else if (ind.type === 'support_resistance') {
-        const levels = findSupportResistance(candles, ind.params.lookback ?? 20);
-        for (const l of levels) {
-          const line = chart.addSeries(LineSeries, {
-            color: l.type === 'support' ? '#22c55e' : '#ef4444',
-            lineWidth: 1,
-            lineStyle: LineStyle.Dotted,
+      if (meta.overlay) {
+        // Draw on main chart
+        const overlaySeries: ISeriesApi<'Line'>[] = [];
+        result.lines.forEach((line) => {
+          const series = chart.addLineSeries({
+            color: line.color,
+            lineWidth: 2,
             priceLineVisible: false,
             lastValueVisible: false,
           });
-          line.setData(candles.map((c) => ({ time: c.time as Time, value: l.price })) as LineData[]);
-          overlayRefs.current.push(line);
+          series.setData(line.data.map((d) => ({ time: d.time as Time, value: d.value } as LineData)));
+          overlaySeries.push(series);
+        });
+        paneStatesRef.current.set(ind.id, { chart, overlaySeries });
+      } else {
+        // Separate pane below main chart
+        // For simplicity, we draw sub-chart indicators as overlay lines on main chart
+        // with a separate price scale. lightweight-charts v4 supports separate panes
+        // via addLineSeries with a different priceScaleId.
+        const subSeries: ISeriesApi<'Line'>[] = [];
+        result.lines.forEach((line) => {
+          const series = chart.addLineSeries({
+            color: line.color,
+            lineWidth: 2,
+            priceScaleId: 'sub',
+            priceLineVisible: false,
+            lastValueVisible: false,
+          });
+          series.setData(line.data.map((d) => ({ time: d.time as Time, value: d.value } as LineData)));
+          subSeries.push(series);
+        });
+        chart.priceScale('sub').applyOptions({
+          scaleMargins: { top: 0.75, bottom: 0 },
+        });
+
+        let subHist: ISeriesApi<'Histogram'> | undefined;
+        if (result.histogram) {
+          subHist = chart.addHistogramSeries({
+            priceScaleId: 'sub',
+            priceLineVisible: false,
+            lastValueVisible: false,
+          });
+          subHist.setData(
+            result.histogram.data.map((d) => ({
+              time: d.time as Time,
+              value: d.value,
+              color: d.color,
+            } as HistogramData)),
+          );
         }
-      } else if (ind.type === 'trendline') {
-        const { points } = trendline(candles, ind.params.period ?? 50);
-        if (points.length) {
-          const line = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-          line.setData(points.map((p) => ({ time: p.time as Time, value: p.value })) as LineData[]);
-          overlayRefs.current.push(line);
-        }
-      } else if (ind.type === 'multi_timeframe') {
-        const vals = multiTimeframe(candles, ind.params.htfPeriod ?? 50, ind.params.htfMultiplier ?? 4);
-        const line = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-        line.setData(vals.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        overlayRefs.current.push(line);
-      } else if (ind.type === 'candlestick_patterns') {
-        const patterns = detectCandlestickPatterns(candles);
-        const markers = patterns.slice(-20).map((p) => ({
-          time: p.time as Time,
-          position: p.type === 'bullish' ? 'belowBar' as const : 'aboveBar' as const,
-          color: p.type === 'bullish' ? '#22c55e' : p.type === 'bearish' ? '#ef4444' : '#94a3b8',
-          shape: p.type === 'bullish' ? 'arrowUp' as const : p.type === 'bearish' ? 'arrowDown' as const : 'circle' as const,
-          text: p.pattern,
-        }));
-        if (mainSeriesRef.current) {
-          markersRef.current = createSeriesMarkers(mainSeriesRef.current, markers as never);
-        }
-      } else if (ind.type === 'rsi' && subPaneIndexRef.current !== null) {
-        const vals = rsi(candles, ind.params.period ?? 14);
-        const line = chart.addSeries(LineSeries, { color: ind.color, lineWidth: 2, lastValueVisible: true }, subPaneIndexRef.current);
-        line.setData(vals.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        subSeriesRefs.current.push(line);
-      } else if (ind.type === 'macd' && subPaneIndexRef.current !== null) {
-        const { macdLine, signalLine, histogram } = macd(candles, ind.params.fast ?? 12, ind.params.slow ?? 26, ind.params.signal ?? 9);
-        const macdSer = chart.addSeries(LineSeries, { color: '#06b6d4', lineWidth: 2, lastValueVisible: false }, subPaneIndexRef.current);
-        const sigSer = chart.addSeries(LineSeries, { color: '#f59e0b', lineWidth: 1, lastValueVisible: false }, subPaneIndexRef.current);
-        const histSer = chart.addSeries(HistogramSeries, { lastValueVisible: false }, subPaneIndexRef.current);
-        macdSer.setData(macdLine.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        sigSer.setData(signalLine.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v } : null).filter(Boolean) as LineData[]);
-        histSer.setData(histogram.map((v, i) => v !== null ? { time: candles[i].time as Time, value: v, color: v >= 0 ? 'rgba(34, 197, 94, 0.5)' : 'rgba(239, 68, 68, 0.5)' } : null).filter(Boolean) as HistogramData[]);
-        subSeriesRefs.current.push(macdSer, sigSer, histSer);
-      } else if (ind.type === 'volume' && subPaneIndexRef.current !== null) {
-        const vol = chart.addSeries(HistogramSeries, { lastValueVisible: false }, subPaneIndexRef.current);
-        vol.setData(candles.map((c) => ({ time: c.time as Time, value: c.volume, color: c.close >= c.open ? 'rgba(34, 197, 94, 0.5)' : 'rgba(239, 68, 68, 0.5)' })) as HistogramData[]);
-        subSeriesRefs.current.push(vol);
+
+        paneStatesRef.current.set(ind.id, { chart, overlaySeries: [], subSeries, subHist });
       }
-    }
+    });
   }, [candles, indicators]);
 
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full ${isDropTarget ? 'drop-target-active' : ''}`}
+      className="relative w-full h-full"
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
+        (e.currentTarget as HTMLDivElement).classList.add('chart-drop-active');
+      }}
+      onDragLeave={(e) => {
+        (e.currentTarget as HTMLDivElement).classList.remove('chart-drop-active');
       }}
       onDrop={(e) => {
         e.preventDefault();
-        const type = e.dataTransfer.getData('indicator-type') as Indicator['type'];
-        if (type && onDropIndicator) onDropIndicator(type);
+        (e.currentTarget as HTMLDivElement).classList.remove('chart-drop-active');
+        const type = e.dataTransfer.getData('indicator-type') as IndicatorInstance['type'];
+        if (type) onDropIndicator(type);
       }}
     >
-      <div className="absolute top-2 left-3 z-10 text-xs font-semibold pointer-events-none" style={{ color: 'var(--text-primary)' }}>
-        {symbol}
-      </div>
-      {/* Indicator label tags */}
-      <div className="absolute top-7 left-3 z-10 flex flex-wrap gap-1.5 pointer-events-none max-w-[70%]">
+      {/* Indicator label tags overlay */}
+      <div className="absolute top-2 left-3 z-10 flex flex-wrap gap-1.5 pointer-events-none max-w-[75%]">
         {indicators.filter((i) => i.active).map((ind) => {
           const meta = INDICATOR_META_MAP[ind.type];
-          const paramStr = meta?.params.map((p) => `${p.label}: ${ind.params[p.key] ?? p.default}`).join(' · ') || '';
+          const paramStr = meta.params
+            .map((p) => `${p.label}: ${ind.params[p.key] ?? p.default}`)
+            .join(' · ');
           return (
             <span
               key={ind.id}
               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium"
               style={{
-                background: 'color-mix(in srgb, ' + ind.color + ' 18%, transparent)',
+                background: `color-mix(in srgb, ${ind.color} 18%, transparent)`,
                 color: ind.color,
-                border: '1px solid color-mix(in srgb, ' + ind.color + ' 35%, transparent)',
+                border: `1px solid color-mix(in srgb, ${ind.color} 35%, transparent)`,
               }}
             >
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: ind.color }} />
-              {meta?.label ?? ind.type}
-              {paramStr && <span style={{ opacity: 0.7 }}>{paramStr}</span>}
+              {meta.shortLabel}
+              <span style={{ opacity: 0.7 }}>{paramStr}</span>
             </span>
           );
         })}

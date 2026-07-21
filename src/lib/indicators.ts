@@ -1,316 +1,279 @@
-import type { Candle, IndicatorMeta, IndicatorType } from './types';
+export type IndicatorType =
+  | 'sma'
+  | 'ema'
+  | 'bollinger'
+  | 'rsi'
+  | 'macd'
+  | 'vwap';
+
+export interface ParamSpec {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  default: number;
+}
+
+export interface IndicatorMeta {
+  type: IndicatorType;
+  label: string;
+  shortLabel: string;
+  color: string;
+  overlay: boolean; // true = drawn on main chart, false = separate pane
+  params: ParamSpec[];
+}
+
+export interface IndicatorInstance {
+  id: string;
+  type: IndicatorType;
+  params: Record<string, number>;
+  color: string;
+  active: boolean;
+}
+
+export interface Candle {
+  time: number; // unix seconds
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface LinePoint {
+  time: number;
+  value: number;
+}
+
+export interface HistogramPoint {
+  time: number;
+  value: number;
+  color?: string;
+}
+
+export interface IndicatorResult {
+  lines: { name: string; color: string; data: LinePoint[] }[];
+  histogram?: { color: string; data: HistogramPoint[] };
+}
 
 export const INDICATOR_LIBRARY: IndicatorMeta[] = [
   {
     type: 'sma',
     label: 'Simple Moving Average',
-    description: 'Average price over N periods. Trend-following baseline.',
-    params: [{ key: 'period', label: 'Period', default: 20, min: 2, max: 200, step: 1 }],
-    pane: 'main',
+    shortLabel: 'SMA',
     color: '#3b82f6',
+    overlay: true,
+    params: [{ key: 'period', label: 'Period', min: 2, max: 400, step: 1, default: 20 }],
   },
   {
     type: 'ema',
     label: 'Exponential Moving Average',
-    description: 'Weighted average favoring recent prices. Faster trend response.',
-    params: [{ key: 'period', label: 'Period', default: 12, min: 2, max: 200, step: 1 }],
-    pane: 'main',
-    color: '#f59e0b',
+    shortLabel: 'EMA',
+    color: '#f97316',
+    overlay: true,
+    params: [{ key: 'period', label: 'Period', min: 2, max: 400, step: 1, default: 12 }],
   },
   {
     type: 'bollinger',
     label: 'Bollinger Bands',
-    description: 'SMA with ±2 standard deviation bands. Volatility envelope.',
-    params: [
-      { key: 'period', label: 'Period', default: 20, min: 5, max: 100, step: 1 },
-      { key: 'stdDev', label: 'Std Dev', default: 2, min: 1, max: 4, step: 0.1 },
-    ],
-    pane: 'main',
+    shortLabel: 'BB',
     color: '#8b5cf6',
+    overlay: true,
+    params: [
+      { key: 'period', label: 'Period', min: 2, max: 200, step: 1, default: 20 },
+      { key: 'stdDev', label: 'Std Dev', min: 0.5, max: 5, step: 0.1, default: 2 },
+    ],
   },
   {
     type: 'rsi',
     label: 'Relative Strength Index',
-    description: 'Momentum oscillator 0-100. Overbought >70, oversold <30.',
-    params: [{ key: 'period', label: 'Period', default: 14, min: 2, max: 50, step: 1 }],
-    pane: 'sub',
-    color: '#ec4899',
+    shortLabel: 'RSI',
+    color: '#10b981',
+    overlay: false,
+    params: [{ key: 'period', label: 'Period', min: 2, max: 100, step: 1, default: 14 }],
   },
   {
     type: 'macd',
     label: 'MACD',
-    description: 'Moving Average Convergence Divergence. Trend + momentum.',
+    shortLabel: 'MACD',
+    color: '#ec4899',
+    overlay: false,
     params: [
-      { key: 'fast', label: 'Fast', default: 12, min: 2, max: 50, step: 1 },
-      { key: 'slow', label: 'Slow', default: 26, min: 5, max: 100, step: 1 },
-      { key: 'signal', label: 'Signal', default: 9, min: 2, max: 50, step: 1 },
+      { key: 'fast', label: 'Fast', min: 2, max: 100, step: 1, default: 12 },
+      { key: 'slow', label: 'Slow', min: 3, max: 200, step: 1, default: 26 },
+      { key: 'signal', label: 'Signal', min: 1, max: 100, step: 1, default: 9 },
     ],
-    pane: 'sub',
+  },
+  {
+    type: 'vwap',
+    label: 'Volume Weighted Avg Price',
+    shortLabel: 'VWAP',
     color: '#06b6d4',
-  },
-  {
-    type: 'volume',
-    label: 'Volume',
-    description: 'Trading volume bars colored by candle direction.',
-    params: [],
-    pane: 'sub',
-    color: '#64748b',
-  },
-  {
-    type: 'support_resistance',
-    label: 'Support / Resistance',
-    description: 'Auto-detected swing highs and lows as horizontal levels.',
-    params: [{ key: 'lookback', label: 'Lookback', default: 20, min: 5, max: 100, step: 1 }],
-    pane: 'main',
-    color: '#fbbf24',
-  },
-  {
-    type: 'trendline',
-    label: 'Trendlines',
-    description: 'Linear regression channel fitted to recent price action.',
-    params: [{ key: 'period', label: 'Period', default: 50, min: 10, max: 200, step: 1 }],
-    pane: 'main',
-    color: '#10b981',
-  },
-  {
-    type: 'candlestick_patterns',
-    label: 'Candlestick Patterns',
-    description: 'Detects Doji, Hammer, Engulfing, Shooting Star and more.',
-    params: [],
-    pane: 'main',
-    color: '#ef4444',
-  },
-  {
-    type: 'multi_timeframe',
-    label: 'Multi-Timeframe Structure',
-    description: 'Overlays higher-timeframe SMA to show HTF trend bias.',
-    params: [
-      { key: 'htfPeriod', label: 'HTF Period', default: 50, min: 10, max: 300, step: 1 },
-      { key: 'htfMultiplier', label: 'HTF Mult', default: 4, min: 2, max: 24, step: 1 },
-    ],
-    pane: 'main',
-    color: '#a78bfa',
+    overlay: true,
+    params: [{ key: 'period', label: 'Period', min: 2, max: 400, step: 1, default: 14 }],
   },
 ];
 
-export function sma(candles: Candle[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  let sum = 0;
-  for (let i = 0; i < candles.length; i++) {
-    sum += candles[i].close;
-    if (i >= period) sum -= candles[i - period].close;
-    out.push(i >= period - 1 ? sum / period : null);
-  }
-  return out;
-}
-
-export function ema(candles: Candle[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  const k = 2 / (period + 1);
-  let prev: number | null = null;
-  for (let i = 0; i < candles.length; i++) {
-    if (i < period - 1) {
-      out.push(null);
-      continue;
-    }
-    if (prev === null) {
-      let sum = 0;
-      for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
-      prev = sum / period;
-    } else {
-      prev = candles[i].close * k + prev * (1 - k);
-    }
-    out.push(prev);
-  }
-  return out;
-}
-
-export function bollinger(candles: Candle[], period: number, stdDev: number) {
-  const mid = sma(candles, period);
-  const upper: (number | null)[] = [];
-  const lower: (number | null)[] = [];
-  for (let i = 0; i < candles.length; i++) {
-    if (i < period - 1) {
-      upper.push(null);
-      lower.push(null);
-      continue;
-    }
-    const slice = candles.slice(i - period + 1, i + 1).map((c) => c.close);
-    const mean = mid[i] as number;
-    const variance = slice.reduce((a, c) => a + (c - mean) ** 2, 0) / period;
-    const sd = Math.sqrt(variance);
-    upper.push(mean + sd * stdDev);
-    lower.push(mean - sd * stdDev);
-  }
-  return { mid, upper, lower };
-}
-
-export function rsi(candles: Candle[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  let avgGain = 0;
-  let avgLoss = 0;
-  for (let i = 0; i < candles.length; i++) {
-    if (i === 0) {
-      out.push(null);
-      continue;
-    }
-    const change = candles[i].close - candles[i - 1].close;
-    const gain = Math.max(0, change);
-    const loss = Math.max(0, -change);
-    if (i <= period) {
-      avgGain += gain;
-      avgLoss += loss;
-      if (i === period) {
-        avgGain /= period;
-        avgLoss /= period;
-        const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-        out.push(100 - 100 / (1 + rs));
-      } else {
-        out.push(null);
-      }
-    } else {
-      avgGain = (avgGain * (period - 1) + gain) / period;
-      avgLoss = (avgLoss * (period - 1) + loss) / period;
-      const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-      out.push(100 - 100 / (1 + rs));
-    }
-  }
-  return out;
-}
-
-export function macd(candles: Candle[], fast: number, slow: number, signal: number) {
-  const emaFast = ema(candles, fast);
-  const emaSlow = ema(candles, slow);
-  const macdLine: (number | null)[] = candles.map((_, i) =>
-    emaFast[i] !== null && emaSlow[i] !== null ? (emaFast[i] as number) - (emaSlow[i] as number) : null,
-  );
-  const macdCandles: Candle[] = macdLine.map((v, i) => ({
-    time: candles[i].time,
-    open: v ?? 0,
-    high: v ?? 0,
-    low: v ?? 0,
-    close: v ?? 0,
-    volume: 0,
-  }));
-  const signalLine = ema(macdCandles.filter((_, i) => macdLine[i] !== null), signal);
-  const signalAligned: (number | null)[] = [];
-  let sigIdx = 0;
-  for (let i = 0; i < macdLine.length; i++) {
-    if (macdLine[i] === null) {
-      signalAligned.push(null);
-    } else {
-      signalAligned.push(signalLine[sigIdx] ?? null);
-      sigIdx++;
-    }
-  }
-  const histogram: (number | null)[] = macdLine.map((v, i) =>
-    v !== null && signalAligned[i] !== null ? v - (signalAligned[i] as number) : null,
-  );
-  return { macdLine, signalLine: signalAligned, histogram };
-}
-
-export function findSupportResistance(candles: Candle[], lookback: number) {
-  const levels: { price: number; type: 'support' | 'resistance'; index: number }[] = [];
-  for (let i = lookback; i < candles.length - lookback; i++) {
-    const slice = candles.slice(i - lookback, i + lookback + 1);
-    const high = Math.max(...slice.map((c) => c.high));
-    const low = Math.min(...slice.map((c) => c.low));
-    if (candles[i].high === high) levels.push({ price: candles[i].high, type: 'resistance', index: i });
-    if (candles[i].low === low) levels.push({ price: candles[i].low, type: 'support', index: i });
-  }
-  // Deduplicate close levels
-  const merged: { price: number; type: 'support' | 'resistance'; index: number }[] = [];
-  for (const l of levels) {
-    const existing = merged.find((m) => m.type === l.type && Math.abs(m.price - l.price) / l.price < 0.003);
-    if (!existing) merged.push(l);
-  }
-  return merged.slice(-8);
-}
-
-export function trendline(candles: Candle[], period: number) {
-  if (candles.length < period) return { slope: 0, intercept: 0, points: [] as { time: number; value: number }[] };
-  const slice = candles.slice(-period);
-  const n = slice.length;
-  const xs = slice.map((_, i) => i);
-  const ys = slice.map((c) => c.close);
-  const sumX = xs.reduce((a, b) => a + b, 0);
-  const sumY = ys.reduce((a, b) => a + b, 0);
-  const sumXY = xs.reduce((a, b, i) => a + b * ys[i], 0);
-  const sumX2 = xs.reduce((a, b) => a + b * b, 0);
-  const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX || 1);
-  const intercept = (sumY - slope * sumX) / n;
-  const points = slice.map((c, i) => ({ time: c.time, value: slope * i + intercept }));
-  return { slope, intercept, points };
-}
-
-export interface CandlePattern {
-  index: number;
-  time: number;
-  pattern: string;
-  type: 'bullish' | 'bearish' | 'neutral';
-}
-
-export function detectCandlestickPatterns(candles: Candle[]): CandlePattern[] {
-  const patterns: CandlePattern[] = [];
-  for (let i = 1; i < candles.length; i++) {
-    const c = candles[i];
-    const p = candles[i - 1];
-    const body = Math.abs(c.open - c.close);
-    const range = c.high - c.low || 0.0001;
-    const upperWick = c.high - Math.max(c.open, c.close);
-    const lowerWick = Math.min(c.open, c.close) - c.low;
-    const bodyPct = body / range;
-
-    // Doji
-    if (bodyPct < 0.05) {
-      patterns.push({ index: i, time: c.time, pattern: 'Doji', type: 'neutral' });
-    }
-    // Hammer
-    if (lowerWick > body * 2 && upperWick < body * 0.6 && c.close > c.open) {
-      patterns.push({ index: i, time: c.time, pattern: 'Hammer', type: 'bullish' });
-    }
-    // Shooting Star
-    if (upperWick > body * 2 && lowerWick < body * 0.6 && c.close < c.open) {
-      patterns.push({ index: i, time: c.time, pattern: 'Shooting Star', type: 'bearish' });
-    }
-    // Bullish Engulfing
-    if (p.close < p.open && c.close > c.open && c.close > p.open && c.open < p.close) {
-      patterns.push({ index: i, time: c.time, pattern: 'Bullish Engulfing', type: 'bullish' });
-    }
-    // Bearish Engulfing
-    if (p.close > p.open && c.close < c.open && c.close < p.open && c.open > p.close) {
-      patterns.push({ index: i, time: c.time, pattern: 'Bearish Engulfing', type: 'bearish' });
-    }
-  }
-  return patterns;
-}
-
-export function multiTimeframe(candles: Candle[], htfPeriod: number, htfMult: number) {
-  // Resample to higher timeframe by averaging closes in groups of htfMult
-  const resampled: Candle[] = [];
-  for (let i = 0; i < candles.length; i += htfMult) {
-    const group = candles.slice(i, i + htfMult);
-    if (!group.length) break;
-    resampled.push({
-      time: group[0].time,
-      open: group[0].open,
-      high: Math.max(...group.map((c) => c.high)),
-      low: Math.min(...group.map((c) => c.low)),
-      close: group[group.length - 1].close,
-      volume: group.reduce((a, c) => a + c.volume, 0),
-    });
-  }
-  const htfSma = sma(resampled, htfPeriod);
-  // Map back to original timeframe by repeating each HTF value across htfMult candles
-  const out: (number | null)[] = [];
-  let htfIdx = 0;
-  for (let i = 0; i < candles.length; i++) {
-    if (i > 0 && i % htfMult === 0) htfIdx++;
-    out.push(htfSma[htfIdx] ?? null);
-  }
-  return out;
-}
+export const INDICATOR_META_MAP: Record<IndicatorType, IndicatorMeta> =
+  Object.fromEntries(INDICATOR_LIBRARY.map((m) => [m.type, m])) as Record<IndicatorType, IndicatorMeta>;
 
 export function getIndicatorMeta(type: IndicatorType): IndicatorMeta | undefined {
-  return INDICATOR_LIBRARY.find((i) => i.type === type);
+  return INDICATOR_META_MAP[type];
+}
+
+// ---- Calculation helpers ----
+
+function sma(values: number[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(values.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i];
+    if (i >= period) sum -= values[i - period];
+    if (i >= period - 1) out[i] = sum / period;
+  }
+  return out;
+}
+
+function ema(values: number[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(values.length).fill(null);
+  const k = 2 / (period + 1);
+  let prev: number | null = null;
+  for (let i = 0; i < values.length; i++) {
+    if (i < period - 1) continue;
+    if (prev === null) {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += values[j];
+      prev = sum / period;
+    } else {
+      prev = values[i] * k + prev * (1 - k);
+    }
+    out[i] = prev;
+  }
+  return out;
+}
+
+function stdDev(values: number[], period: number): (number | null)[] {
+  const out: (number | null)[] = new Array(values.length).fill(null);
+  const smaArr = sma(values, period);
+  for (let i = period - 1; i < values.length; i++) {
+    if (smaArr[i] === null) continue;
+    let sqSum = 0;
+    for (let j = i - period + 1; j <= i; j++) sqSum += (values[j] - (smaArr[i] as number)) ** 2;
+    out[i] = Math.sqrt(sqSum / period);
+  }
+  return out;
+}
+
+function toLine(time: number[], arr: (number | null)[]): LinePoint[] {
+  const pts: LinePoint[] = [];
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] !== null) pts.push({ time: time[i], value: arr[i] as number });
+  }
+  return pts;
+}
+
+export function computeIndicator(
+  ind: IndicatorInstance,
+  candles: Candle[],
+): IndicatorResult {
+  const closes = candles.map((c) => c.close);
+  const times = candles.map((c) => c.time);
+
+  switch (ind.type) {
+    case 'sma': {
+      const p = ind.params.period ?? 20;
+      return { lines: [{ name: `SMA ${p}`, color: ind.color, data: toLine(times, sma(closes, p)) }] };
+    }
+    case 'ema': {
+      const p = ind.params.period ?? 12;
+      return { lines: [{ name: `EMA ${p}`, color: ind.color, data: toLine(times, ema(closes, p)) }] };
+    }
+    case 'bollinger': {
+      const p = ind.params.period ?? 20;
+      const sd = ind.params.stdDev ?? 2;
+      const mid = sma(closes, p);
+      const sdArr = stdDev(closes, p);
+      const upper: (number | null)[] = mid.map((m, i) => (m !== null && sdArr[i] !== null ? m + sd * (sdArr[i] as number) : null));
+      const lower: (number | null)[] = mid.map((m, i) => (m !== null && sdArr[i] !== null ? m - sd * (sdArr[i] as number) : null));
+      return {
+        lines: [
+          { name: `BB Upper ${p}`, color: ind.color, data: toLine(times, upper) },
+          { name: `BB Mid ${p}`, color: '#94a3b8', data: toLine(times, mid) },
+          { name: `BB Lower ${p}`, color: ind.color, data: toLine(times, lower) },
+        ],
+      };
+    }
+    case 'rsi': {
+      const p = ind.params.period ?? 14;
+      const rsiArr: (number | null)[] = new Array(candles.length).fill(null);
+      let avgGain = 0;
+      let avgLoss = 0;
+      for (let i = 1; i < candles.length; i++) {
+        const change = closes[i] - closes[i - 1];
+        const gain = Math.max(0, change);
+        const loss = Math.max(0, -change);
+        if (i <= p) {
+          avgGain += gain;
+          avgLoss += loss;
+          if (i === p) {
+            avgGain /= p;
+            avgLoss /= p;
+            rsiArr[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+          }
+        } else {
+          avgGain = (avgGain * (p - 1) + gain) / p;
+          avgLoss = (avgLoss * (p - 1) + loss) / p;
+          rsiArr[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        }
+      }
+      return { lines: [{ name: `RSI ${p}`, color: ind.color, data: toLine(times, rsiArr) }] };
+    }
+    case 'macd': {
+      const fast = ind.params.fast ?? 12;
+      const slow = ind.params.slow ?? 26;
+      const signal = ind.params.signal ?? 9;
+      const emaFast = ema(closes, fast);
+      const emaSlow = ema(closes, slow);
+      const macdLine: (number | null)[] = closes.map((_, i) =>
+        emaFast[i] !== null && emaSlow[i] !== null ? (emaFast[i] as number) - (emaSlow[i] as number) : null,
+      );
+      const validMacd = macdLine.map((v) => (v === null ? 0 : v));
+      const signalLine = ema(validMacd, signal);
+      const hist: HistogramPoint[] = [];
+      for (let i = 0; i < candles.length; i++) {
+        if (macdLine[i] !== null && signalLine[i] !== null) {
+          const v = (macdLine[i] as number) - (signalLine[i] as number);
+          hist.push({ time: times[i], value: v, color: v >= 0 ? '#10b981' : '#ef4444' });
+        }
+      }
+      return {
+        lines: [
+          { name: `MACD ${fast}/${slow}`, color: ind.color, data: toLine(times, macdLine) },
+          { name: `Signal ${signal}`, color: '#f59e0b', data: toLine(times, signalLine) },
+        ],
+        histogram: { color: '#64748b', data: hist },
+      };
+    }
+    case 'vwap': {
+      const p = ind.params.period ?? 14;
+      const out: (number | null)[] = new Array(candles.length).fill(null);
+      let sumPV = 0;
+      let sumVol = 0;
+      for (let i = 0; i < candles.length; i++) {
+        const tp = (candles[i].high + candles[i].low + candles[i].close) / 3;
+        sumPV += tp * candles[i].volume;
+        sumVol += candles[i].volume;
+        if (i >= p) {
+          const oldTp = (candles[i - p].high + candles[i - p].low + candles[i - p].close) / 3;
+          sumPV -= oldTp * candles[i - p].volume;
+          sumVol -= candles[i - p].volume;
+        }
+        if (sumVol > 0 && i >= p - 1) out[i] = sumPV / sumVol;
+      }
+      return { lines: [{ name: `VWAP ${p}`, color: ind.color, data: toLine(times, out) }] };
+    }
+    default:
+      return { lines: [] };
+  }
 }
