@@ -1,4 +1,4 @@
-import type { Candle, Category, ScreenerResult } from './types';
+import type { Category, ScreenerResult } from './types';
 import { generateCandles, getUniverse } from './marketData';
 import { rsi, sma } from './indicators';
 

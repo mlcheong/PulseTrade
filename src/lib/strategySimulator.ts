@@ -158,9 +158,7 @@ function extractOrders(
   framework: BacktestFramework = 'custom',
 ): SimOrder[] {
   const orders: SimOrder[] = [];
-  const smaArr = sma(candles, 20);
-  const emaArr = ema(candles, 12);
-  const rsiArr = rsi(candles, 14);
+  // Pre-compute indicators for the sandbox helpers
 
   // Build a JS function from the strategy code.
   // For Python, we do a lightweight transformation of common syntax.

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, X, TrendingUp, TrendingDown, Activity, Brain, Target, Zap } from 'lucide-react';
-import type { Candle } from '../lib/types';
 import { generateCandles } from '../lib/marketData';
 import { rsi, sma, ema, macd, findSupportResistance, detectCandlestickPatterns, multiTimeframe, bollinger } from '../lib/indicators';
 

@@ -1,4 +1,4 @@
-import type { Candle } from './indicators';
+import type { Candle } from './types';
 
 export function generateSampleData(count = 200): Candle[] {
   const candles: Candle[] = [];

@@ -9,7 +9,8 @@ import {
   type HistogramData,
   type Time,
 } from 'lightweight-charts';
-import type { Candle, IndicatorInstance, IndicatorResult } from '../lib/indicators';
+import type { Candle } from '../lib/types';
+import type { IndicatorInstance, IndicatorResult } from '../lib/indicators';
 import { computeIndicator, INDICATOR_META_MAP } from '../lib/indicators';
 
 interface Props {

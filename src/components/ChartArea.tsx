@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { Candle, IndicatorInstance, IndicatorType } from '../lib/indicators';
+import type { Candle } from '../lib/types';
+import type { IndicatorInstance, IndicatorType } from '../lib/indicators';
 import CandlestickChartView from './CandlestickChart';
 import IndicatorPanel from './IndicatorPanel';
 
