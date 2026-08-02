@@ -1,23 +1,27 @@
 import { useState } from 'react';
-import { LineChart, Sun, Moon, PanelLeft, PanelRight } from 'lucide-react';
+import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useTheme } from './lib/theme';
 import AuthPage from './components/AuthPage';
 import LeftSidebar from './components/LeftSidebar';
 import RightSidebar from './components/RightSidebar';
 import ChartArea from './components/ChartArea';
-import { useWatchlist, useAlerts } from './lib/hooks';
-import type { Category } from './lib/types';
+import StrategySimulator from './components/StrategySimulator';
+import { useWatchlist, useAlerts, useScripts } from './lib/hooks';
+import type { Category, UserScript } from './lib/types';
 
 function TradingApp() {
   const { user, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { items: watchlist, add: addToWatchlist, remove: removeFromWatchlist } = useWatchlist();
   const { alerts, add: addAlert, remove: removeAlert, toggle: toggleAlert } = useAlerts();
+  const { scripts, save: saveScript, update: updateScript, remove: removeScript } = useScripts();
 
   const [activeSymbol, setActiveSymbol] = useState('AAPL');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  const [simOpen, setSimOpen] = useState(false);
+  const [activeScript, setActiveScript] = useState<UserScript | null>(null);
 
   if (!user) return <AuthPage />;
 
@@ -52,6 +56,19 @@ function TradingApp() {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={() => setSimOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition"
+              style={{
+                color: 'var(--color-warning)',
+                background: 'color-mix(in srgb, var(--color-warning) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--color-warning) 30%, transparent)',
+              }}
+              title="Strategy Simulator"
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              Simulator
+            </button>
             <button
               onClick={toggleTheme}
               className="p-1.5 rounded hover:bg-hover transition"
@@ -94,6 +111,18 @@ function TradingApp() {
           )}
         </div>
       </div>
+
+      {simOpen && (
+        <StrategySimulator
+          scripts={scripts}
+          activeScript={activeScript}
+          onSelectScript={(s) => setActiveScript(s)}
+          onSaveScript={async (s) => { const saved = await saveScript(s); if (saved) setActiveScript(saved); return saved ?? null; }}
+          onUpdateScript={async (id, patch) => { await updateScript(id, patch); setActiveScript((p) => p ? { ...p, ...patch } as UserScript : p); }}
+          onRemoveScript={(id) => { removeScript(id); setActiveScript((p) => p?.id === id ? null : p); }}
+          onClose={() => setSimOpen(false)}
+        />
+      )}
     </div>
   );
 }
