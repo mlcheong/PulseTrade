@@ -16,7 +16,7 @@ import { computeIndicator, INDICATOR_META_MAP } from '../lib/indicators';
 interface Props {
   candles: Candle[];
   indicators: IndicatorInstance[];
-  onDropIndicator: (type: IndicatorInstance['type']) => void;
+  onDropIndicator: (type: IndicatorInstance['type'], preConfig?: { params: Record<string, number | string>; color: string }) => void;
   newlyAddedId: string | null;
 }
 
@@ -189,7 +189,19 @@ export default function CandlestickChart({ candles, indicators, onDropIndicator,
         e.preventDefault();
         (e.currentTarget as HTMLDivElement).classList.remove('chart-drop-active');
         const type = e.dataTransfer.getData('indicator-type') as IndicatorInstance['type'];
-        if (type) onDropIndicator(type);
+        const paramsJson = e.dataTransfer.getData('indicator-params');
+        if (type) {
+          if (paramsJson) {
+            try {
+              const pre = JSON.parse(paramsJson);
+              onDropIndicator(type, { params: pre.params, color: pre.color });
+            } catch {
+              onDropIndicator(type);
+            }
+          } else {
+            onDropIndicator(type);
+          }
+        }
       }}
     >
       {/* Indicator label tags overlay */}

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose } from 'lucide-react';
+import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose, GripVertical, SlidersHorizontal } from 'lucide-react';
 import type { Category, ScreenerResult, WatchlistItem } from '../lib/types';
 import { getUniverse, getLatestPrice } from '../lib/marketData';
 import { runScreener } from '../lib/screener';
-import { INDICATOR_LIBRARY } from '../lib/indicators';
+import { INDICATOR_LIBRARY, getIndicatorMeta, type IndicatorType, type IndicatorInstance } from '../lib/indicators';
 
 interface Props {
   watchlist: WatchlistItem[];
@@ -28,6 +28,11 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
   const [screenerRunning, setScreenerRunning] = useState(false);
   const [filters, setFilters] = useState({ minVolume: 100000, priceChangePct: 2, rsiMin: 0, rsiMax: 100, signal: '' });
 
+  // Indicator pre-config state
+  const [selectedIndicator, setSelectedIndicator] = useState<IndicatorType | null>(null);
+  const [pendingParams, setPendingParams] = useState<Record<string, number | string>>({});
+  const [pendingColor, setPendingColor] = useState<string>('#3b82f6');
+
   const universe = useMemo(() => getUniverse(), []);
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -47,6 +52,29 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
       setScreenerResults(res);
       setScreenerRunning(false);
     }, 400);
+  };
+
+  const selectIndicator = (type: IndicatorType) => {
+    const meta = getIndicatorMeta(type);
+    if (!meta) return;
+    setSelectedIndicator(type);
+    setPendingParams(Object.fromEntries(meta.params.map((p) => [p.key, p.default])));
+    setPendingColor(meta.color);
+  };
+
+  const handleDragStart = (e: React.DragEvent) => {
+    if (!selectedIndicator) return;
+    const meta = getIndicatorMeta(selectedIndicator);
+    if (!meta) return;
+    const instance: Omit<IndicatorInstance, 'id'> = {
+      type: selectedIndicator,
+      params: pendingParams,
+      color: pendingColor,
+      active: true,
+    };
+    e.dataTransfer.setData('indicator-type', selectedIndicator);
+    e.dataTransfer.setData('indicator-params', JSON.stringify(instance));
+    e.dataTransfer.effectAllowed = 'copy';
   };
 
   const tabBtn = (t: Tab) =>
@@ -259,29 +287,131 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
 
       {tab === 'indicators' && (
         <div className="flex flex-col flex-1 overflow-hidden">
-          <div className="px-3 py-2 border-b border-border-base">
-            <div className={mutedCls} style={{ color: 'var(--text-secondary)' }}>Drag onto chart</div>
+          {/* Upper pane: indicator list */}
+          <div className="flex flex-col overflow-hidden" style={{ flex: selectedIndicator ? '1 1 40%' : '1 1 100%' }}>
+            <div className="px-3 py-2 border-b border-border-base">
+              <div className={mutedCls} style={{ color: 'var(--text-secondary)' }}>Select & drag onto chart</div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
+              {INDICATOR_LIBRARY.map((ind) => {
+                const isSel = selectedIndicator === ind.type;
+                return (
+                  <div
+                    key={ind.type}
+                    draggable
+                    onDragStart={handleDragStart}
+                    onClick={() => selectIndicator(ind.type)}
+                    className="px-2.5 py-2 rounded border cursor-grab active:cursor-grabbing transition group"
+                    style={{
+                      borderColor: isSel ? 'var(--color-primary)' : 'var(--color-border)',
+                      background: isSel ? 'var(--btn-secondary-bg)' : 'var(--color-elevated)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <GripVertical className="w-3 h-3 opacity-40" style={{ color: 'var(--text-tertiary)' }} />
+                      <span className="w-2 h-2 rounded-full" style={{ background: ind.color }} />
+                      <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{ind.label}</span>
+                    </div>
+                    <div className="text-[10px] mt-1 leading-snug" style={{ color: 'var(--text-secondary)' }}>{ind.description}</div>
+                    <div className="text-[9px] uppercase tracking-wider mt-1" style={{ color: 'var(--text-tertiary)' }}>{ind.pane === 'main' ? 'Overlay' : 'Sub-pane'}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-            {INDICATOR_LIBRARY.map((ind) => (
-              <div
-                key={ind.type}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData('indicator-type', ind.type)}
-                className="px-2.5 py-2 rounded border bg-elevated cursor-grab active:cursor-grabbing transition group"
-                style={{ borderColor: 'var(--color-border)' }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--btn-secondary-border)'; e.currentTarget.style.background = 'var(--color-hover)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-border)'; e.currentTarget.style.background = 'var(--color-elevated)'; }}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full" style={{ background: ind.color }} />
-                  <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{ind.label}</span>
+
+          {/* Lower pane: configuration */}
+          {selectedIndicator && (() => {
+            const meta = getIndicatorMeta(selectedIndicator);
+            if (!meta) return null;
+            return (
+              <div className="flex flex-col overflow-hidden border-t" style={{ flex: '1 1 60%', borderColor: 'var(--color-border)' }}>
+                <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base">
+                  <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--color-primary)' }} />
+                  <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{meta.label}</span>
+                  <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded" style={{
+                    background: 'color-mix(in srgb, ' + meta.color + ' 15%, transparent)',
+                    color: meta.color,
+                  }}>{meta.shortLabel}</span>
                 </div>
-                <div className="text-[10px] mt-1 leading-snug" style={{ color: 'var(--text-secondary)' }}>{ind.description}</div>
-                <div className="text-[9px] uppercase tracking-wider mt-1" style={{ color: 'var(--text-tertiary)' }}>{ind.pane === 'main' ? 'Overlay' : 'Sub-pane'}</div>
+
+                <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                  {meta.params.map((p) => {
+                    const val = pendingParams[p.key] ?? p.default;
+                    return (
+                      <label key={p.key} className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                        {p.label}
+                        {p.type === 'select' ? (
+                          <select
+                            value={String(val)}
+                            onChange={(e) => setPendingParams({ ...pendingParams, [p.key]: e.target.value })}
+                            className={inputCls}
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {p.options.map((opt) => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="range"
+                              min={p.min}
+                              max={p.max}
+                              step={p.step}
+                              value={Number(val)}
+                              onChange={(e) => setPendingParams({ ...pendingParams, [p.key]: +e.target.value })}
+                              className="flex-1 accent-blue-500"
+                            />
+                            <input
+                              type="number"
+                              min={p.min}
+                              max={p.max}
+                              step={p.step}
+                              value={Number(val)}
+                              onChange={(e) => setPendingParams({ ...pendingParams, [p.key]: +e.target.value })}
+                              className="w-16 px-1.5 py-0.5 text-xs bg-input border border-border-base rounded focus:outline-none focus:border-primary transition"
+                              style={{ color: 'var(--text-primary)' }}
+                            />
+                          </div>
+                        )}
+                      </label>
+                    );
+                  })}
+
+                  {/* Color picker */}
+                  <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                    Color
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={pendingColor}
+                        onChange={(e) => setPendingColor(e.target.value)}
+                        className="w-8 h-7 rounded border border-border-base cursor-pointer bg-transparent"
+                      />
+                      <span className="text-xs font-mono" style={{ color: 'var(--text-primary)' }}>{pendingColor}</span>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Drag hint footer */}
+                <div className="px-3 py-2 border-t border-border-base">
+                  <div
+                    draggable
+                    onDragStart={handleDragStart}
+                    className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded cursor-grab active:cursor-grabbing transition"
+                    style={{
+                      background: 'var(--color-primary)',
+                      color: '#fff',
+                    }}
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                    Drag to chart
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
       )}
     </div>

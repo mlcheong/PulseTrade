@@ -7,7 +7,7 @@ interface Props {
   newlyAddedId: string | null;
   onToggle: (id: string) => void;
   onRemove: (id: string) => void;
-  onParamChange: (id: string, key: string, value: number) => void;
+  onParamChange: (id: string, key: string, value: number | string) => void;
   onColorChange: (id: string, color: string) => void;
 }
 
@@ -83,20 +83,35 @@ export default function IndicatorPanel({
                   {meta.params.length > 0 && (
                     <div className="px-2.5 pb-2.5 flex flex-col gap-2">
                       <div className="flex flex-wrap gap-2">
-                        {meta.params.map((p) => (
-                          <label key={p.key} className="flex flex-col gap-1 flex-1 min-w-[80px]">
-                            <span className="text-[10px] text-slate-400 uppercase tracking-wide">{p.label}</span>
-                            <input
-                              type="number"
-                              value={ind.params[p.key] ?? p.default}
-                              min={p.min}
-                              max={p.max}
-                              step={p.step}
-                              onChange={(e) => onParamChange(ind.id, p.key, +e.target.value)}
-                              className="w-full px-2 py-1 text-sm bg-slate-900 border border-slate-600 rounded text-slate-100 focus:outline-none focus:border-slate-400 transition"
-                            />
-                          </label>
-                        ))}
+                        {meta.params.map((p) => {
+                          const val = ind.params[p.key] ?? p.default;
+                          return (
+                            <label key={p.key} className="flex flex-col gap-1 flex-1 min-w-[80px]">
+                              <span className="text-[10px] text-slate-400 uppercase tracking-wide">{p.label}</span>
+                              {p.type === 'select' ? (
+                                <select
+                                  value={String(val)}
+                                  onChange={(e) => onParamChange(ind.id, p.key, e.target.value as any)}
+                                  className="w-full px-2 py-1 text-sm bg-slate-900 border border-slate-600 rounded text-slate-100 focus:outline-none focus:border-slate-400 transition"
+                                >
+                                  {p.options.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <input
+                                  type="number"
+                                  value={Number(val)}
+                                  min={p.min}
+                                  max={p.max}
+                                  step={p.step}
+                                  onChange={(e) => onParamChange(ind.id, p.key, +e.target.value)}
+                                  className="w-full px-2 py-1 text-sm bg-slate-900 border border-slate-600 rounded text-slate-100 focus:outline-none focus:border-slate-400 transition"
+                                />
+                              )}
+                            </label>
+                          );
+                        })}
                       </div>
 
                       {/* Color picker */}

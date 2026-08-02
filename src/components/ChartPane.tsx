@@ -36,14 +36,14 @@ export default function ChartPane({ initialSymbol, isActive, onFocus, compact }:
     .filter((s) => s.symbol.toLowerCase().includes(query.toLowerCase()) || s.name.toLowerCase().includes(query.toLowerCase()))
     .slice(0, 8);
 
-  const addIndicator = (type: IndicatorType) => {
+  const addIndicator = (type: IndicatorType, preConfig?: { params: Record<string, number | string>; color: string }) => {
     const meta = getIndicatorMeta(type);
     if (!meta) return;
     const newInd: IndicatorInstance = {
       id: `${type}-${Date.now()}`,
       type,
-      params: Object.fromEntries(meta.params.map((p) => [p.key, p.default])),
-      color: meta.color,
+      params: preConfig ? preConfig.params : Object.fromEntries(meta.params.map((p) => [p.key, p.default])),
+      color: preConfig?.color ?? meta.color,
       active: true,
     };
     setIndicators((prev) => [...prev, newInd]);

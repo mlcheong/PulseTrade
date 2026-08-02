@@ -13,14 +13,25 @@ export type IndicatorType =
   | 'candlestick_patterns'
   | 'multi_timeframe';
 
-export interface ParamSpec {
+export interface NumericParamSpec {
   key: string;
   label: string;
   min: number;
   max: number;
   step: number;
   default: number;
+  type?: 'number';
 }
+
+export interface OptionParamSpec {
+  key: string;
+  label: string;
+  options: { value: string; label: string }[];
+  default: string;
+  type: 'select';
+}
+
+export type ParamSpec = NumericParamSpec | OptionParamSpec;
 
 export interface IndicatorMeta {
   type: IndicatorType;
@@ -36,7 +47,7 @@ export interface IndicatorMeta {
 export interface IndicatorInstance {
   id: string;
   type: IndicatorType;
-  params: Record<string, number>;
+  params: Record<string, number | string>;
   color: string;
   active: boolean;
 }
@@ -99,7 +110,16 @@ export const INDICATOR_LIBRARY: IndicatorMeta[] = [
     color: '#10b981',
     overlay: false,
     pane: 'sub',
-    params: [{ key: 'period', label: 'Period', min: 2, max: 100, step: 1, default: 14 }],
+    params: [
+      { key: 'period', label: 'Period', min: 2, max: 100, step: 1, default: 14 },
+      { key: 'overbought', label: 'Overbought', min: 50, max: 100, step: 1, default: 70 },
+      { key: 'oversold', label: 'Oversold', min: 0, max: 50, step: 1, default: 30 },
+      { key: 'maType', label: 'MA Type', type: 'select', default: 'wilder', options: [
+        { value: 'sma', label: 'SMA' },
+        { value: 'ema', label: 'EMA' },
+        { value: 'wilder', label: "Wilder's" },
+      ] },
+    ],
   },
   {
     type: 'macd',
@@ -248,26 +268,63 @@ export function ema(candles: Candle[], period: number): (number | null)[] {
   return emaRaw(candles.map((c) => c.close), period);
 }
 
-export function rsi(candles: Candle[], period: number): (number | null)[] {
+export function rsi(candles: Candle[], period: number, maType: string = 'wilder'): (number | null)[] {
   const closes = candles.map((c) => c.close);
   const out: (number | null)[] = new Array(candles.length).fill(null);
-  let avgGain = 0;
-  let avgLoss = 0;
+  const gains: number[] = [0];
+  const losses: number[] = [0];
   for (let i = 1; i < closes.length; i++) {
     const change = closes[i] - closes[i - 1];
-    const gain = Math.max(0, change);
-    const loss = Math.max(0, -change);
-    if (i <= period) {
-      avgGain += gain;
-      avgLoss += loss;
-      if (i === period) {
-        avgGain /= period;
-        avgLoss /= period;
-        out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    gains.push(Math.max(0, change));
+    losses.push(Math.max(0, -change));
+  }
+
+  if (maType === 'sma') {
+    for (let i = period; i < closes.length; i++) {
+      let sumGain = 0;
+      let sumLoss = 0;
+      for (let j = i - period + 1; j <= i; j++) {
+        sumGain += gains[j];
+        sumLoss += losses[j];
       }
-    } else {
-      avgGain = (avgGain * (period - 1) + gain) / period;
-      avgLoss = (avgLoss * (period - 1) + loss) / period;
+      const avgGain = sumGain / period;
+      const avgLoss = sumLoss / period;
+      out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+  } else if (maType === 'ema') {
+    const k = 2 / (period + 1);
+    let avgGain = 0;
+    let avgLoss = 0;
+    for (let i = 1; i <= period; i++) {
+      avgGain += gains[i];
+      avgLoss += losses[i];
+    }
+    avgGain /= period;
+    avgLoss /= period;
+    if (period < closes.length) {
+      out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+    for (let i = period + 1; i < closes.length; i++) {
+      avgGain = gains[i] * k + avgGain * (1 - k);
+      avgLoss = losses[i] * k + avgLoss * (1 - k);
+      out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+  } else {
+    // Wilder's smoothing (default)
+    let avgGain = 0;
+    let avgLoss = 0;
+    for (let i = 1; i <= period; i++) {
+      avgGain += gains[i];
+      avgLoss += losses[i];
+    }
+    avgGain /= period;
+    avgLoss /= period;
+    if (period < closes.length) {
+      out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+    for (let i = period + 1; i < closes.length; i++) {
+      avgGain = (avgGain * (period - 1) + gains[i]) / period;
+      avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
       out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
     }
   }
@@ -389,16 +446,16 @@ export function computeIndicator(
 
   switch (ind.type) {
     case 'sma': {
-      const p = ind.params.period ?? 20;
+      const p = Number(ind.params.period ?? 20);
       return { lines: [{ name: `SMA ${p}`, color: ind.color, data: toLine(times, smaRaw(closes, p)) }] };
     }
     case 'ema': {
-      const p = ind.params.period ?? 12;
+      const p = Number(ind.params.period ?? 12);
       return { lines: [{ name: `EMA ${p}`, color: ind.color, data: toLine(times, emaRaw(closes, p)) }] };
     }
     case 'bollinger': {
-      const p = ind.params.period ?? 20;
-      const sd = ind.params.stdDev ?? 2;
+      const p = Number(ind.params.period ?? 20);
+      const sd = Number(ind.params.stdDev ?? 2);
       const mid = smaRaw(closes, p);
       const sdArr = stdDevRaw(closes, p);
       const upper: (number | null)[] = mid.map((m, i) => (m !== null && sdArr[i] !== null ? m + sd * (sdArr[i] as number) : null));
@@ -412,13 +469,25 @@ export function computeIndicator(
       };
     }
     case 'rsi': {
-      const p = ind.params.period ?? 14;
-      return { lines: [{ name: `RSI ${p}`, color: ind.color, data: toLine(times, rsi(candles, p)) }] };
+      const p = Number(ind.params.period ?? 14);
+      const maType = String(ind.params.maType ?? 'wilder');
+      const ob = Number(ind.params.overbought ?? 70);
+      const os = Number(ind.params.oversold ?? 30);
+      const rsiData = rsi(candles, p, maType);
+      const obLine: LinePoint[] = times.map((t) => ({ time: t, value: ob }));
+      const osLine: LinePoint[] = times.map((t) => ({ time: t, value: os }));
+      return {
+        lines: [
+          { name: `RSI ${p}`, color: ind.color, data: toLine(times, rsiData) },
+          { name: `Overbought ${ob}`, color: '#ef4444', data: obLine },
+          { name: `Oversold ${os}`, color: '#10b981', data: osLine },
+        ],
+      };
     }
     case 'macd': {
-      const fast = ind.params.fast ?? 12;
-      const slow = ind.params.slow ?? 26;
-      const signal = ind.params.signal ?? 9;
+      const fast = Number(ind.params.fast ?? 12);
+      const slow = Number(ind.params.slow ?? 26);
+      const signal = Number(ind.params.signal ?? 9);
       const { macdLine, signalLine } = macd(candles, fast, slow, signal);
       const hist: HistogramPoint[] = [];
       for (let i = 0; i < candles.length; i++) {
@@ -436,7 +505,7 @@ export function computeIndicator(
       };
     }
     case 'vwap': {
-      const p = ind.params.period ?? 14;
+      const p = Number(ind.params.period ?? 14);
       const out: (number | null)[] = new Array(candles.length).fill(null);
       let sumPV = 0;
       let sumVol = 0;
@@ -462,7 +531,7 @@ export function computeIndicator(
       return { lines: [], histogram: { color: '#64748b', data: hist } };
     }
     case 'support_resistance': {
-      const levels = findSupportResistance(candles, ind.params.lookback ?? 20);
+      const levels = findSupportResistance(candles, Number(ind.params.lookback ?? 20));
       const lines = levels.map((l, idx) => ({
         name: `${l.type === 'support' ? 'Support' : 'Resistance'} ${idx + 1}`,
         color: l.type === 'support' ? '#10b981' : '#ef4444',
@@ -471,7 +540,7 @@ export function computeIndicator(
       return { lines };
     }
     case 'trendline': {
-      const p = ind.params.period ?? 50;
+      const p = Number(ind.params.period ?? 50);
       const n = Math.min(p, candles.length);
       const slice = candles.slice(-n);
       const xs = slice.map((_, i) => i);
@@ -499,8 +568,8 @@ export function computeIndicator(
       return { lines };
     }
     case 'multi_timeframe': {
-      const period = ind.params.period ?? 50;
-      const factor = ind.params.factor ?? 4;
+      const period = Number(ind.params.period ?? 50);
+      const factor = Number(ind.params.factor ?? 4);
       return { lines: [{ name: `MTF SMA ${period}x${factor}`, color: ind.color, data: toLine(times, multiTimeframe(candles, period, factor)) }] };
     }
     default:
