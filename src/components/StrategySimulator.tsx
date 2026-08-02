@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useCallback } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { javascript } from '@codemirror/lang-javascript';
@@ -6,7 +6,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import {
   Play, Save, Plus, Trash2, X, Terminal, FlaskConical, TrendingUp, TrendingDown,
   Activity, BarChart3, AlertCircle, FileCode, BookOpen, ChevronDown, ChevronRight,
-  Code2, Layers,
+  Code2, Layers, PanelLeftClose, PanelLeftOpen, GripVertical,
 } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, ReferenceLine } from 'recharts';
 import type { UserScript } from '../lib/types';
@@ -49,6 +49,35 @@ export default function StrategySimulator({
   const [running, setRunning] = useState(false);
   const [activeTab, setActiveTab] = useState<'results' | 'trades' | 'console' | 'docs'>('results');
   const [expandedEndpoints, setExpandedEndpoints] = useState<Set<string>>(new Set(['on_bar']));
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [editorWidth, setEditorWidth] = useState(420);
+  const isDragging = useRef(false);
+  const dragStartX = useRef(0);
+  const dragStartWidth = useRef(420);
+
+  const onDividerMouseDown = useCallback((e: React.MouseEvent) => {
+    isDragging.current = true;
+    dragStartX.current = e.clientX;
+    dragStartWidth.current = editorWidth;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: MouseEvent) => {
+      if (!isDragging.current) return;
+      const delta = ev.clientX - dragStartX.current;
+      const next = Math.min(900, Math.max(240, dragStartWidth.current + delta));
+      setEditorWidth(next);
+    };
+    const onUp = () => {
+      isDragging.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [editorWidth]);
 
   const extensions = useMemo(() => (language === 'python' ? [python()] : [javascript()]), [language]);
   const activeFramework = FRAMEWORKS.find((f) => f.id === framework)!;
@@ -162,63 +191,91 @@ export default function StrategySimulator({
 
       <div className="flex flex-1 overflow-hidden">
         {/* Saved scripts sidebar */}
-        <div className="w-52 border-r border-border-base flex flex-col flex-shrink-0" style={{ background: 'var(--color-panel)' }}>
-          <div className="px-3 py-2 border-b border-border-base text-[10px] uppercase tracking-wider flex items-center justify-between" style={{ color: 'var(--text-secondary)' }}>
-            <span>Saved Strategies</span>
-            <button onClick={() => { setCode(STRATEGY_EXAMPLES.python); setName('New Strategy'); setLanguage('python'); setFramework('custom'); }} style={{ color: 'var(--text-secondary)' }}>
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-1.5">
-            {scripts.map((s) => (
-              <div
-                key={s.id}
-                onClick={() => { onSelectScript(s); setCode(s.code); setName(s.name); setLanguage(s.language); }}
-                className="group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition border"
-                style={activeScript?.id === s.id
-                  ? { background: 'var(--btn-secondary-bg)', borderColor: 'var(--btn-secondary-border)' }
-                  : { borderColor: 'transparent' }}
-                onMouseEnter={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'var(--color-hover)'; }}
-                onMouseLeave={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'transparent'; }}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>{s.name}</div>
-                  <div className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{s.language}</div>
-                </div>
-                <button onClick={(e) => { e.stopPropagation(); onRemoveScript(s.id); }} className="opacity-0 group-hover:opacity-100 p-1 transition" style={{ color: 'var(--text-tertiary)' }}>
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-            {scripts.length === 0 && <div className="text-xs px-2 py-3" style={{ color: 'var(--text-secondary)' }}>No saved strategies.</div>}
-          </div>
-
-          {/* Framework selector */}
-          <div className="border-t border-border-base p-2">
-            <div className="text-[10px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>Framework</div>
-            <div className="space-y-1">
-              {FRAMEWORKS.map((fw) => (
+        <div
+          className="border-r border-border-base flex flex-col flex-shrink-0 transition-all duration-200"
+          style={{ width: sidebarOpen ? 208 : 36, background: 'var(--color-panel)', overflow: 'hidden' }}
+        >
+          {/* Sidebar header — always visible */}
+          <div className="px-2 py-2 border-b border-border-base flex items-center justify-between flex-shrink-0" style={{ color: 'var(--text-secondary)', minWidth: 36 }}>
+            {sidebarOpen && (
+              <span className="text-[10px] uppercase tracking-wider whitespace-nowrap">Saved Strategies</span>
+            )}
+            <div className="flex items-center gap-1 ml-auto">
+              {sidebarOpen && (
                 <button
-                  key={fw.id}
-                  onClick={() => loadFrameworkTemplate(fw.id)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition border"
-                  style={framework === fw.id
-                    ? { background: 'color-mix(in srgb, ' + fw.color + ' 12%, transparent)', borderColor: 'color-mix(in srgb, ' + fw.color + ' 40%, transparent)' }
-                    : { borderColor: 'transparent' }}
+                  onClick={() => { setCode(STRATEGY_EXAMPLES.python); setName('New Strategy'); setLanguage('python'); setFramework('custom'); }}
+                  className="p-1 rounded transition hover:bg-hover"
+                  title="New strategy"
+                  style={{ color: 'var(--text-secondary)' }}
                 >
-                  <Layers className="w-3.5 h-3.5 flex-shrink-0" style={{ color: fw.color }} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{fw.label}</div>
-                    <div className="text-[9px] truncate" style={{ color: 'var(--text-secondary)' }}>{fw.language}</div>
-                  </div>
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
-              ))}
+              )}
+              <button
+                onClick={() => setSidebarOpen((o) => !o)}
+                className="p-1 rounded transition hover:bg-hover"
+                title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {sidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+              </button>
             </div>
           </div>
+
+          {sidebarOpen && (
+            <>
+              <div className="flex-1 overflow-y-auto p-1.5">
+                {scripts.map((s) => (
+                  <div
+                    key={s.id}
+                    onClick={() => { onSelectScript(s); setCode(s.code); setName(s.name); setLanguage(s.language); }}
+                    className="group flex items-center justify-between px-2 py-1.5 rounded cursor-pointer transition border"
+                    style={activeScript?.id === s.id
+                      ? { background: 'var(--btn-secondary-bg)', borderColor: 'var(--btn-secondary-border)' }
+                      : { borderColor: 'transparent' }}
+                    onMouseEnter={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'var(--color-hover)'; }}
+                    onMouseLeave={(e) => { if (activeScript?.id !== s.id) e.currentTarget.style.background = 'transparent'; }}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>{s.name}</div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{s.language}</div>
+                    </div>
+                    <button onClick={(e) => { e.stopPropagation(); onRemoveScript(s.id); }} className="opacity-0 group-hover:opacity-100 p-1 transition" style={{ color: 'var(--text-tertiary)' }}>
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {scripts.length === 0 && <div className="text-xs px-2 py-3" style={{ color: 'var(--text-secondary)' }}>No saved strategies.</div>}
+              </div>
+
+              {/* Framework selector */}
+              <div className="border-t border-border-base p-2 flex-shrink-0">
+                <div className="text-[10px] uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>Framework</div>
+                <div className="space-y-1">
+                  {FRAMEWORKS.map((fw) => (
+                    <button
+                      key={fw.id}
+                      onClick={() => loadFrameworkTemplate(fw.id)}
+                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition border"
+                      style={framework === fw.id
+                        ? { background: 'color-mix(in srgb, ' + fw.color + ' 12%, transparent)', borderColor: 'color-mix(in srgb, ' + fw.color + ' 40%, transparent)' }
+                        : { borderColor: 'transparent' }}
+                    >
+                      <Layers className="w-3.5 h-3.5 flex-shrink-0" style={{ color: fw.color }} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{fw.label}</div>
+                        <div className="text-[9px] truncate" style={{ color: 'var(--text-secondary)' }}>{fw.language}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Code editor + config */}
-        <div className="w-[420px] border-r border-border-base flex flex-col flex-shrink-0">
+        <div className="border-r border-border-base flex flex-col flex-shrink-0" style={{ width: editorWidth }}>
           <div className="flex items-center gap-2 px-3 py-2 border-b border-border-base" style={{ background: 'var(--color-panel)' }}>
             <input
               value={name}
@@ -238,13 +295,14 @@ export default function StrategySimulator({
             </select>
           </div>
 
-          <div className="flex-1 overflow-hidden">
+          <div className="flex-1 overflow-hidden" style={{ minHeight: 0 }}>
             <CodeMirror
               value={code}
               onChange={(val) => setCode(val)}
               extensions={extensions}
               theme={oneDark}
               height="100%"
+              style={{ height: '100%' }}
               basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }}
             />
           </div>
@@ -276,6 +334,21 @@ export default function StrategySimulator({
               <input type="checkbox" checked={config.allowShort} onChange={(e) => setConfig({ ...config, allowShort: e.target.checked })} />
               Allow short selling
             </label>
+          </div>
+        </div>
+
+        {/* Draggable divider */}
+        <div
+          onMouseDown={onDividerMouseDown}
+          className="w-1 flex-shrink-0 flex items-center justify-center cursor-col-resize group relative"
+          style={{ background: 'var(--color-border)' }}
+          title="Drag to resize"
+        >
+          <div
+            className="absolute inset-y-0 -left-1 -right-1 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+            style={{ zIndex: 1 }}
+          >
+            <GripVertical className="w-3 h-5" style={{ color: 'var(--text-tertiary)' }} />
           </div>
         </div>
 
