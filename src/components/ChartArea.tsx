@@ -15,9 +15,10 @@ const DEFAULT_SYMBOLS = ['AAPL', 'BTC-USD', 'EUR-USD', 'ETH-USD'];
 
 interface Props {
   onActiveSymbolChange?: (symbol: string) => void;
+  onTimeframeChange?: (timeframe: string) => void;
 }
 
-export default function ChartArea({ onActiveSymbolChange }: Props) {
+export default function ChartArea({ onActiveSymbolChange, onTimeframeChange }: Props) {
   const [layout, setLayout] = useState<Layout>('single');
   const [activePane, setActivePane] = useState(0);
 
@@ -32,6 +33,7 @@ export default function ChartArea({ onActiveSymbolChange }: Props) {
       initialSymbol={DEFAULT_SYMBOLS[index]}
       isActive={activePane === index}
       onFocus={() => handleFocus(index)}
+      onTimeframeChange={onTimeframeChange}
       compact={compact}
     />
   );

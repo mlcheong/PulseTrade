@@ -12,10 +12,11 @@ interface Props {
   initialSymbol: string;
   isActive: boolean;
   onFocus: () => void;
+  onTimeframeChange?: (timeframe: string) => void;
   compact?: boolean;
 }
 
-export default function ChartPane({ initialSymbol, isActive, onFocus, compact }: Props) {
+export default function ChartPane({ initialSymbol, isActive, onFocus, onTimeframeChange, compact }: Props) {
   const [symbol, setSymbol] = useState(initialSymbol);
   const [timeframe, setTimeframe] = useState('1D');
   const [indicators, setIndicators] = useState<IndicatorInstance[]>([]);
@@ -130,7 +131,7 @@ export default function ChartPane({ initialSymbol, isActive, onFocus, compact }:
           {tfs.map((tf) => (
             <button
               key={tf}
-              onClick={(e) => { e.stopPropagation(); setTimeframe(tf); }}
+              onClick={(e) => { e.stopPropagation(); setTimeframe(tf); onTimeframeChange?.(tf); }}
               className="px-1.5 py-0.5 text-[9px] rounded transition font-medium"
               style={timeframe === tf
                 ? { background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }

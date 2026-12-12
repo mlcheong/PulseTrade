@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical } from 'lucide-react';
+import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3 } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useTheme } from './lib/theme';
 import AuthPage from './components/AuthPage';
@@ -7,7 +7,8 @@ import LeftSidebar from './components/LeftSidebar';
 import RightSidebar from './components/RightSidebar';
 import ChartArea from './components/ChartArea';
 import StrategySimulator from './components/StrategySimulator';
-import { useWatchlist, useAlerts, useScripts } from './lib/hooks';
+import BacktestPanel from './components/BacktestPanel';
+import { useWatchlist, useAlerts, useScripts, useBacktests } from './lib/hooks';
 import type { Category, UserScript } from './lib/types';
 
 function TradingApp() {
@@ -16,11 +17,14 @@ function TradingApp() {
   const { items: watchlist, add: addToWatchlist, remove: removeFromWatchlist } = useWatchlist();
   const { alerts, add: addAlert, remove: removeAlert, toggle: toggleAlert } = useAlerts();
   const { scripts, save: saveScript, update: updateScript, remove: removeScript } = useScripts();
+  const { runs: backtestRuns, save: saveBacktest } = useBacktests();
 
   const [activeSymbol, setActiveSymbol] = useState('AAPL');
+  const [activeTimeframe, setActiveTimeframe] = useState('1D');
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [simOpen, setSimOpen] = useState(false);
+  const [backtestOpen, setBacktestOpen] = useState(false);
   const [activeScript, setActiveScript] = useState<UserScript | null>(null);
 
   if (!user) return <AuthPage />;
@@ -70,6 +74,19 @@ function TradingApp() {
               Simulator
             </button>
             <button
+              onClick={() => setBacktestOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition"
+              style={{
+                color: 'var(--color-secondary)',
+                background: 'color-mix(in srgb, var(--color-secondary) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--color-secondary) 30%, transparent)',
+              }}
+              title="Backtesting"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              Backtest
+            </button>
+            <button
               onClick={toggleTheme}
               className="p-1.5 rounded hover:bg-hover transition"
               style={{ color: 'var(--text-secondary)' }}
@@ -95,7 +112,7 @@ function TradingApp() {
 
         {/* Main content */}
         <div className="flex flex-1 min-h-0">
-          <ChartArea onActiveSymbolChange={setActiveSymbol} />
+          <ChartArea onActiveSymbolChange={setActiveSymbol} onTimeframeChange={setActiveTimeframe} />
           {rightOpen && (
             <div className="w-72 shrink-0">
               <RightSidebar
@@ -111,6 +128,16 @@ function TradingApp() {
           )}
         </div>
       </div>
+
+      {backtestOpen && (
+        <BacktestPanel
+          symbol={activeSymbol}
+          timeframe={activeTimeframe}
+          onSave={saveBacktest}
+          onClose={() => setBacktestOpen(false)}
+          savedRuns={backtestRuns}
+        />
+      )}
 
       {simOpen && (
         <StrategySimulator
