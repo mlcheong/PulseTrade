@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3 } from 'lucide-react';
+import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3, BellRing, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useTheme } from './lib/theme';
 import AuthPage from './components/AuthPage';
@@ -15,7 +15,7 @@ function TradingApp() {
   const { user, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { items: watchlist, add: addToWatchlist, remove: removeFromWatchlist } = useWatchlist();
-  const { alerts, add: addAlert, remove: removeAlert, toggle: toggleAlert } = useAlerts();
+  const { alerts, notifications: alertNotifications, dismissNotification, add: addAlert, remove: removeAlert, toggle: toggleAlert, reset: resetAlert } = useAlerts();
   const { scripts, save: saveScript, update: updateScript, remove: removeScript } = useScripts();
   const { runs: backtestRuns, save: saveBacktest } = useBacktests();
 
@@ -121,12 +121,36 @@ function TradingApp() {
                 onAddAlert={addAlert}
                 onRemoveAlert={removeAlert}
                 onToggleAlert={toggleAlert}
+                onResetAlert={resetAlert}
                 activeSymbol={activeSymbol}
                 onCollapse={() => setRightOpen(false)}
               />
             </div>
           )}
         </div>
+      </div>
+
+      {/* Alert toasts */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-80">
+        {alertNotifications.map((n) => (
+          <div key={n.id} className="slide-in border rounded-lg p-3 shadow-2xl" style={{ background: 'var(--color-elevated)', borderColor: 'var(--color-warning)' }}>
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-1.5">
+                <BellRing className="w-4 h-4" style={{ color: 'var(--color-warning)' }} />
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>Alert: {n.symbol}</span>
+              </div>
+              <button onClick={() => dismissNotification(n.id)} style={{ color: 'var(--text-secondary)' }}>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              {n.condition === 'above' && `Price moved above ${n.price}`}
+              {n.condition === 'below' && `Price moved below ${n.price}`}
+              {n.condition === 'percent_change' && `Price moved ${(n.percent_value ?? 0).toFixed(1)}% from open`}
+              {n.message ? ` — ${n.message}` : ''}
+            </div>
+          </div>
+        ))}
       </div>
 
       {backtestOpen && (

@@ -88,6 +88,18 @@ export function getLatestPrice(symbol: string): { price: number; change: number;
   };
 }
 
+// Price varies with time (new value every 5 seconds) so alerts can fire
+export function getLivePrice(symbol: string): { price: number; changePercent: number } {
+  const candles = generateCandles(symbol, '1D', 60);
+  const last = candles[candles.length - 1];
+  const prev = candles[candles.length - 2] ?? last;
+  const bucket = Math.floor(Date.now() / 5000);
+  const rng = mulberry32(hashStr(symbol) ^ bucket);
+  const jitter = (rng() - 0.5) * 0.006;
+  const price = last.close * (1 + jitter);
+  return { price, changePercent: ((price - prev.close) / prev.close) * 100 };
+}
+
 export function generateOrderFlow(symbol: string, levels = 12): OrderFlowLevel[] {
   const base = getBasePrice(symbol);
   const seed = hashStr(symbol + 'of');

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import { getLivePrice } from './marketData';
 import type { Alert, BacktestRun, ScreenerConfig, UserScript, WatchlistItem } from './types';
 
 export function useWatchlist() {
@@ -42,9 +43,21 @@ export function useWatchlist() {
   return { items, loading, add, remove, has, reload: load };
 }
 
+export interface AlertNotification {
+  id: string;
+  symbol: string;
+  condition: Alert['condition'];
+  price: number;
+  percent_value?: number | null;
+  message?: string | null;
+}
+
 export function useAlerts() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notifications, setNotifications] = useState<AlertNotification[]>([]);
+  const alertListRef = useRef<Alert[]>([]);
+  alertListRef.current = alerts;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +74,51 @@ export function useAlerts() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((p) => p.filter((n) => n.id !== id));
+  }, []);
+
+  // Poll live prices and fire alerts whose conditions are met
+  useEffect(() => {
+    const check = async () => {
+      const active = alertListRef.current.filter((a) => a.active && !a.triggered);
+      if (active.length === 0) return;
+
+      const symbols = [...new Set(active.map((a) => a.symbol))];
+      const prices = new Map(symbols.map((s) => [s, getLivePrice(s)]));
+
+      const fired: Alert[] = [];
+      for (const alert of active) {
+        const quote = prices.get(alert.symbol);
+        if (!quote) continue;
+        const hit =
+          alert.condition === 'above' ? quote.price >= alert.price :
+          alert.condition === 'below' ? quote.price <= alert.price :
+          Math.abs(quote.changePercent) >= (alert.percent_value ?? Infinity);
+        if (!hit) continue;
+
+        fired.push(alert);
+        setAlerts((p) => p.map((a) => (a.id === alert.id ? { ...a, triggered: true, triggered_at: new Date().toISOString() } : a)));
+        setNotifications((p) => [...p, {
+          id: alert.id,
+          symbol: alert.symbol,
+          condition: alert.condition,
+          price: alert.price,
+          percent_value: alert.percent_value,
+          message: alert.message,
+        }]);
+      }
+
+      if (fired.length > 0) {
+        const now = new Date().toISOString();
+        await supabase.from('alerts').update({ triggered: true, triggered_at: now }).in('id', fired.map((a) => a.id));
+      }
+    };
+
+    const interval = setInterval(check, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   const add = useCallback(async (alert: { symbol: string; condition: string; price: number; percent_value?: number; message?: string }) => {
     const { data, error } = await supabase.from('alerts').insert(alert).select().maybeSingle();
@@ -81,7 +139,12 @@ export function useAlerts() {
     await supabase.from('alerts').update({ active }).eq('id', id);
   }, []);
 
-  return { alerts, loading, add, remove, toggle, reload: load };
+  const reset = useCallback(async (id: string) => {
+    setAlerts((p) => p.map((a) => (a.id === id ? { ...a, triggered: false, triggered_at: null } : a)));
+    await supabase.from('alerts').update({ triggered: false, triggered_at: null }).eq('id', id);
+  }, []);
+
+  return { alerts, loading, notifications, dismissNotification, add, remove, toggle, reset, reload: load };
 }
 
 export function useScreeners() {

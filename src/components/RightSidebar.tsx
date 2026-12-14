@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bell, Newspaper, Layers, Plus, Trash2, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity, PanelRightClose } from 'lucide-react';
+import { Bell, Newspaper, Layers, Plus, Trash2, RotateCcw, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity, PanelRightClose } from 'lucide-react';
 import type { Alert, NewsArticle, WatchlistItem } from '../lib/types';
 import { generateNews, analyzeSentiment, filterNewsForWatchlist } from '../lib/ai';
 import { generateOrderFlow, generateFootprint, getBasePrice } from '../lib/marketData';
@@ -10,6 +10,7 @@ interface Props {
   onAddAlert: (a: { symbol: string; condition: string; price: number; percent_value?: number; message?: string }) => void;
   onRemoveAlert: (id: string) => void;
   onToggleAlert: (id: string, active: boolean) => void;
+  onResetAlert: (id: string) => void;
   activeSymbol: string;
   onCollapse?: () => void;
 }
@@ -18,7 +19,7 @@ type Tab = 'news' | 'alerts' | 'orderflow';
 
 const inputCls = 'w-full bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary transition';
 
-export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAlert, onToggleAlert, activeSymbol, onCollapse }: Props) {
+export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAlert, onToggleAlert, onResetAlert, activeSymbol, onCollapse }: Props) {
   const [tab, setTab] = useState<Tab>('news');
   const [newsFilter, setNewsFilter] = useState<'world' | 'watchlist'>('world');
   const [news, setNews] = useState<NewsArticle[]>(() => generateNews(14));
@@ -221,6 +222,11 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
                     {alert.triggered && <span className="text-[9px] uppercase font-medium" style={{ color: 'var(--color-warning)' }}>Triggered</span>}
                   </div>
                   <div className="flex items-center gap-1">
+                    {alert.triggered && (
+                      <button onClick={() => onResetAlert(alert.id)} className="p-1 rounded transition hover:bg-hover" title="Re-arm alert" style={{ color: 'var(--text-secondary)' }}>
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
+                    )}
                     <button onClick={() => onToggleAlert(alert.id, !alert.active)} className="relative w-7 h-3.5 rounded-full transition" style={{ background: alert.active ? 'var(--color-primary)' : 'var(--color-border)' }}>
                       <span className="absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition" style={{ left: alert.active ? '14px' : '2px' }} />
                     </button>
@@ -230,6 +236,9 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
                   </div>
                 </div>
                 {alert.message && <div className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>{alert.message}</div>}
+                {alert.triggered && alert.triggered_at && (
+                  <div className="text-[9px] mt-0.5" style={{ color: 'var(--text-tertiary)' }}>Fired {new Date(alert.triggered_at).toLocaleString()}</div>
+                )}
               </div>
             ))}
           </div>
