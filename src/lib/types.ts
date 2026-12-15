@@ -3,6 +3,8 @@ export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
 export type ViewMode = 'single' | 'split' | 'split_horizontal' | 'quadrant';
 export type Sentiment = 'bullish' | 'bearish' | 'neutral';
 
+import type { IndicatorInstance } from './indicators';
+
 export interface Symbol {
   symbol: string;
   name: string;
@@ -122,6 +124,17 @@ export interface ChartLayout {
   name: string;
   config: Record<string, unknown>;
   is_default: boolean;
+}
+
+export interface ChartPaneState {
+  symbol: string;
+  timeframe: string;
+  indicators: IndicatorInstance[];
+}
+
+export interface ChartConfig {
+  layout: string;
+  panes: ChartPaneState[];
 }
 
 export interface ScreenerResult {

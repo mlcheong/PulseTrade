@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { getLivePrice } from './marketData';
-import type { Alert, BacktestRun, ScreenerConfig, UserScript, WatchlistItem } from './types';
+import type { Alert, BacktestRun, ChartLayout, ScreenerConfig, UserScript, WatchlistItem } from './types';
 
 export function useWatchlist() {
   const [items, setItems] = useState<WatchlistItem[]>([]);
@@ -219,6 +219,43 @@ export function useBacktests() {
   }, []);
 
   return { runs, loading, save, remove, reload: load };
+}
+
+export function useChartLayouts() {
+  const [layouts, setLayouts] = useState<ChartLayout[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('chart_layouts').select('*').order('created_at', { ascending: false });
+    if (error) {
+      console.error('layouts load', error);
+      setLayouts([]);
+    } else {
+      setLayouts(data ?? []);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const save = useCallback(async (name: string, config: Record<string, unknown>, isDefault = false) => {
+    const { data, error } = await supabase.from('chart_layouts').insert({ name, config, is_default: isDefault }).select().maybeSingle();
+    if (error) {
+      console.error('layout save', error);
+      return;
+    }
+    if (data) setLayouts((p) => [data as ChartLayout, ...p]);
+  }, []);
+
+  const remove = useCallback(async (id: string) => {
+    setLayouts((p) => p.filter((l) => l.id !== id));
+    await supabase.from('chart_layouts').delete().eq('id', id);
+  }, []);
+
+  return { layouts, loading, save, remove, reload: load };
 }
 
 export function useScripts() {

@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Square, Columns2, Rows2, LayoutGrid } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Square, Columns2, Rows2, LayoutGrid, Save } from 'lucide-react';
 import ChartPane from './ChartPane';
+import type { ChartConfig, ChartLayout, ChartPaneState } from '../lib/types';
 
 type Layout = 'single' | 'splitV' | 'splitH' | 'quadrant';
 
@@ -16,27 +17,71 @@ const DEFAULT_SYMBOLS = ['AAPL', 'BTC-USD', 'EUR-USD', 'ETH-USD'];
 interface Props {
   onActiveSymbolChange?: (symbol: string) => void;
   onTimeframeChange?: (timeframe: string) => void;
+  layouts: ChartLayout[];
+  onSaveLayout: (name: string, config: Record<string, unknown>) => void;
 }
 
-export default function ChartArea({ onActiveSymbolChange, onTimeframeChange }: Props) {
+export default function ChartArea({ onActiveSymbolChange, onTimeframeChange, layouts, onSaveLayout }: Props) {
   const [layout, setLayout] = useState<Layout>('single');
   const [activePane, setActivePane] = useState(0);
+  const [restoreKey, setRestoreKey] = useState(0);
+  const [layoutName, setLayoutName] = useState('');
+  const paneInitRef = useRef<ChartPaneState[] | null>(null);
+  const paneStatesRef = useRef<Record<number, ChartPaneState>>({});
+  const restoredRef = useRef(false);
+
+  // Restore the most recent saved layout once it loads
+  useEffect(() => {
+    if (restoredRef.current || layouts.length === 0) return;
+    const cfg = layouts[0].config as unknown as ChartConfig;
+    if (!cfg || typeof cfg.layout !== 'string' || !Array.isArray(cfg.panes)) return;
+    paneInitRef.current = cfg.panes;
+    paneStatesRef.current = {};
+    setLayout(cfg.layout as Layout);
+    setActivePane(0);
+    setRestoreKey((k) => k + 1);
+    restoredRef.current = true;
+  }, [layouts]);
+
+  // Initial props only apply on first mount of a pane
+  useEffect(() => {
+    paneInitRef.current = null;
+  }, [restoreKey]);
+
+  const handlePaneState = (index: number) => (state: ChartPaneState) => {
+    paneStatesRef.current[index] = state;
+  };
+
+  const saveCurrentLayout = () => {
+    const name = layoutName.trim() || `Layout ${new Date().toLocaleDateString()}`;
+    const panes = Object.entries(paneStatesRef.current)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, s]) => s);
+    onSaveLayout(name, { layout, panes });
+    setLayoutName('');
+  };
 
   const handleFocus = (index: number) => {
     setActivePane(index);
     onActiveSymbolChange?.(DEFAULT_SYMBOLS[index]);
   };
 
-  const pane = (index: number, compact = false) => (
-    <ChartPane
-      key={`${layout}-${index}`}
-      initialSymbol={DEFAULT_SYMBOLS[index]}
-      isActive={activePane === index}
-      onFocus={() => handleFocus(index)}
-      onTimeframeChange={onTimeframeChange}
-      compact={compact}
-    />
-  );
+  const pane = (index: number, compact = false) => {
+    const init = paneInitRef.current?.[index];
+    return (
+      <ChartPane
+        key={`r${restoreKey}-${layout}-${index}`}
+        initialSymbol={init?.symbol ?? DEFAULT_SYMBOLS[index]}
+        initialTimeframe={init?.timeframe}
+        initialIndicators={init?.indicators}
+        isActive={activePane === index}
+        onFocus={() => handleFocus(index)}
+        onTimeframeChange={onTimeframeChange}
+        onStateChange={handlePaneState(index)}
+        compact={compact}
+      />
+    );
+  };
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -62,6 +107,24 @@ export default function ChartArea({ onActiveSymbolChange, onTimeframeChange }: P
         <span className="ml-3 text-[10px] hidden md:inline" style={{ color: 'var(--text-tertiary)' }}>
           Drop indicators from the left Indicators tab onto any chart.
         </span>
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <input
+            value={layoutName}
+            onChange={(e) => setLayoutName(e.target.value)}
+            placeholder="Layout name..."
+            className="w-32 bg-input border border-border-base rounded px-2 py-1 text-[10px] focus:outline-none focus:border-primary transition"
+            style={{ color: 'var(--text-primary)' }}
+          />
+          <button
+            onClick={saveCurrentLayout}
+            className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded transition"
+            style={{ background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }}
+            title="Save current chart layout"
+          >
+            <Save className="w-3 h-3" /> Save Layout
+          </button>
+        </div>
       </div>
 
       {/* Chart grid */}

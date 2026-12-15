@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Settings, X } from 'lucide-react';
 import type { IndicatorInstance, IndicatorType } from '../lib/indicators';
 import { getIndicatorMeta } from '../lib/indicators';
 import { generateCandles, getUniverse } from '../lib/marketData';
+import type { ChartPaneState } from '../lib/types';
 import CandlestickChartView from './CandlestickChart';
 import IndicatorPanel from './IndicatorPanel';
 
@@ -10,22 +11,32 @@ const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'] as const;
 
 interface Props {
   initialSymbol: string;
+  initialTimeframe?: string;
+  initialIndicators?: IndicatorInstance[];
   isActive: boolean;
   onFocus: () => void;
   onTimeframeChange?: (timeframe: string) => void;
+  onStateChange?: (state: ChartPaneState) => void;
   compact?: boolean;
 }
 
-export default function ChartPane({ initialSymbol, isActive, onFocus, onTimeframeChange, compact }: Props) {
+export default function ChartPane({ initialSymbol, initialTimeframe, initialIndicators, isActive, onFocus, onTimeframeChange, onStateChange, compact }: Props) {
   const [symbol, setSymbol] = useState(initialSymbol);
-  const [timeframe, setTimeframe] = useState('1D');
-  const [indicators, setIndicators] = useState<IndicatorInstance[]>([]);
+  const [timeframe, setTimeframe] = useState(initialTimeframe ?? '1D');
+  const [indicators, setIndicators] = useState<IndicatorInstance[]>(initialIndicators ?? []);
   const [newlyAddedId, setNewlyAddedId] = useState<string | null>(null);
   const [showPanel, setShowPanel] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState('');
 
   const candles = generateCandles(symbol, timeframe, 200);
+
+  // Report pane state upward for layout persistence
+  const stateRef = useRef(onStateChange);
+  stateRef.current = onStateChange;
+  useEffect(() => {
+    stateRef.current?.({ symbol, timeframe, indicators });
+  }, [symbol, timeframe, indicators]);
   const last = candles[candles.length - 1];
   const prev = candles[candles.length - 2] ?? last;
   const change = last.close - prev.close;

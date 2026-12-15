@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3, BellRing, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useTheme } from './lib/theme';
+import { playAlertChime } from './lib/sound';
 import AuthPage from './components/AuthPage';
 import LeftSidebar from './components/LeftSidebar';
 import RightSidebar from './components/RightSidebar';
 import ChartArea from './components/ChartArea';
 import StrategySimulator from './components/StrategySimulator';
 import BacktestPanel from './components/BacktestPanel';
-import { useWatchlist, useAlerts, useScripts, useBacktests } from './lib/hooks';
+import { useWatchlist, useAlerts, useScripts, useBacktests, useScreeners, useChartLayouts } from './lib/hooks';
 import type { Category, UserScript } from './lib/types';
 
 function TradingApp() {
@@ -18,6 +19,8 @@ function TradingApp() {
   const { alerts, notifications: alertNotifications, dismissNotification, add: addAlert, remove: removeAlert, toggle: toggleAlert, reset: resetAlert } = useAlerts();
   const { scripts, save: saveScript, update: updateScript, remove: removeScript } = useScripts();
   const { runs: backtestRuns, save: saveBacktest } = useBacktests();
+  const { configs: savedScreeners, save: saveScreener, remove: removeScreener } = useScreeners();
+  const { layouts, save: saveLayout } = useChartLayouts();
 
   const [activeSymbol, setActiveSymbol] = useState('AAPL');
   const [activeTimeframe, setActiveTimeframe] = useState('1D');
@@ -26,6 +29,16 @@ function TradingApp() {
   const [simOpen, setSimOpen] = useState(false);
   const [backtestOpen, setBacktestOpen] = useState(false);
   const [activeScript, setActiveScript] = useState<UserScript | null>(null);
+
+  const seenNotifications = useRef(new Set<string>());
+  useEffect(() => {
+    for (const n of alertNotifications) {
+      if (!seenNotifications.current.has(n.id)) {
+        seenNotifications.current.add(n.id);
+        playAlertChime();
+      }
+    }
+  }, [alertNotifications]);
 
   if (!user) return <AuthPage />;
 
@@ -39,6 +52,9 @@ function TradingApp() {
             onRemoveFromWatchlist={removeFromWatchlist}
             onSelectSymbol={setActiveSymbol}
             activeSymbol={activeSymbol}
+            savedScreeners={savedScreeners}
+            onSaveScreener={saveScreener}
+            onRemoveScreener={removeScreener}
             onCollapse={() => setLeftOpen(false)}
           />
         </div>
@@ -112,7 +128,12 @@ function TradingApp() {
 
         {/* Main content */}
         <div className="flex flex-1 min-h-0">
-          <ChartArea onActiveSymbolChange={setActiveSymbol} onTimeframeChange={setActiveTimeframe} />
+          <ChartArea
+            onActiveSymbolChange={setActiveSymbol}
+            onTimeframeChange={setActiveTimeframe}
+            layouts={layouts}
+            onSaveLayout={saveLayout}
+          />
           {rightOpen && (
             <div className="w-72 shrink-0">
               <RightSidebar

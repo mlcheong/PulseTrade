@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose, GripVertical, SlidersHorizontal } from 'lucide-react';
-import type { Category, ScreenerResult, WatchlistItem } from '../lib/types';
+import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose, GripVertical, SlidersHorizontal, Save, Bookmark } from 'lucide-react';
+import type { Category, ScreenerConfig, ScreenerResult, WatchlistItem } from '../lib/types';
 import { getUniverse, getLatestPrice } from '../lib/marketData';
 import { runScreener } from '../lib/screener';
 import { INDICATOR_LIBRARY, getIndicatorMeta, type IndicatorType, type IndicatorInstance } from '../lib/indicators';
+
+interface ScreenerFilters {
+  minVolume: number;
+  priceChangePct: number;
+  rsiMin: number;
+  rsiMax: number;
+  signal: string;
+}
 
 interface Props {
   watchlist: WatchlistItem[];
@@ -11,6 +19,9 @@ interface Props {
   onRemoveFromWatchlist: (id: string) => void;
   onSelectSymbol: (symbol: string) => void;
   activeSymbol: string;
+  savedScreeners: ScreenerConfig[];
+  onSaveScreener: (config: { name: string; category: string; filters: Record<string, unknown> }) => void;
+  onRemoveScreener: (id: string) => void;
   onCollapse?: () => void;
 }
 
@@ -20,13 +31,14 @@ const inputCls = 'w-full bg-input border border-border-base rounded-md px-2 py-1
 const labelCls = 'text-[10px] flex flex-col gap-1';
 const mutedCls = 'text-[10px] uppercase tracking-wider';
 
-export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromWatchlist, onSelectSymbol, activeSymbol, onCollapse }: Props) {
+export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromWatchlist, onSelectSymbol, activeSymbol, savedScreeners, onSaveScreener, onRemoveScreener, onCollapse }: Props) {
   const [tab, setTab] = useState<Tab>('watchlist');
   const [search, setSearch] = useState('');
   const [screenerCat, setScreenerCat] = useState<Category | 'all'>('all');
   const [screenerResults, setScreenerResults] = useState<ScreenerResult[]>([]);
   const [screenerRunning, setScreenerRunning] = useState(false);
-  const [filters, setFilters] = useState({ minVolume: 100000, priceChangePct: 2, rsiMin: 0, rsiMax: 100, signal: '' });
+  const [filters, setFilters] = useState<ScreenerFilters>({ minVolume: 100000, priceChangePct: 2, rsiMin: 0, rsiMax: 100, signal: '' });
+  const [screenerName, setScreenerName] = useState('');
 
   // Indicator pre-config state
   const [selectedIndicator, setSelectedIndicator] = useState<IndicatorType | null>(null);
@@ -38,6 +50,18 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
     const q = search.toLowerCase();
     return universe.filter((s) => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
   }, [universe, search]);
+
+  const applySavedScreener = (config: ScreenerConfig) => {
+    const f = config.filters as Partial<ScreenerFilters>;
+    setScreenerCat((config.category as Category | 'all') ?? 'all');
+    setFilters({
+      minVolume: f.minVolume ?? 100000,
+      priceChangePct: f.priceChangePct ?? 2,
+      rsiMin: f.rsiMin ?? 0,
+      rsiMax: f.rsiMax ?? 100,
+      signal: f.signal ?? '',
+    });
+  };
 
   const runScan = () => {
     setScreenerRunning(true);
@@ -243,6 +267,57 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
               {screenerRunning ? <Activity className="w-3.5 h-3.5 animate-pulse" /> : <Filter className="w-3.5 h-3.5" />}
               {screenerRunning ? 'Scanning...' : 'Run Scan'}
             </button>
+
+            <div className="flex gap-1.5">
+              <input
+                value={screenerName}
+                onChange={(e) => setScreenerName(e.target.value)}
+                placeholder="Screener name..."
+                className="flex-1 min-w-0 bg-input border border-border-base rounded px-2 py-1 text-xs focus:outline-none focus:border-primary transition"
+                style={{ color: 'var(--text-primary)' }}
+              />
+              <button
+                onClick={() => {
+                  if (!screenerName.trim()) return;
+                  onSaveScreener({ name: screenerName.trim(), category: screenerCat, filters: { ...filters } });
+                  setScreenerName('');
+                }}
+                disabled={!screenerName.trim()}
+                className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded transition disabled:opacity-40"
+                style={{ background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }}
+                title="Save current filters"
+              >
+                <Save className="w-3 h-3" /> Save
+              </button>
+            </div>
+
+            {savedScreeners.length > 0 && (
+              <div className="space-y-1">
+                <div className={mutedCls + ' flex items-center gap-1'} style={{ color: 'var(--text-secondary)' }}>
+                  <Bookmark className="w-3 h-3" /> Saved Screeners
+                </div>
+                {savedScreeners.map((sc) => (
+                  <div key={sc.id} className="flex items-center gap-1 group">
+                    <button
+                      onClick={() => applySavedScreener(sc)}
+                      className="flex-1 min-w-0 text-left px-2 py-1 text-[11px] rounded transition hover:bg-hover truncate"
+                      style={{ color: 'var(--text-primary)' }}
+                      title="Load these filters"
+                    >
+                      {sc.name}
+                    </button>
+                    <button
+                      onClick={() => onRemoveScreener(sc.id)}
+                      className="opacity-0 group-hover:opacity-100 p-1 transition"
+                      style={{ color: 'var(--text-secondary)' }}
+                      title="Delete screener"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto px-2 py-2">
