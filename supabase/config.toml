@@ -1,0 +1,4 @@
+project_id = "pulse-trade-pro"
+
+[functions.market-data]
+verify_jwt = false

@@ -1,4 +1,5 @@
 import type { Candle, Category, OrderFlowLevel, FootprintCandle } from './types';
+import type { LiveQuote } from './realData';
 
 // Deterministic PRNG so each symbol produces stable data across renders
 function hashStr(s: string): number {
@@ -88,7 +89,7 @@ export function getLatestPrice(symbol: string): { price: number; change: number;
   };
 }
 
-// Price varies with time (new value every 5 seconds) so alerts can fire
+// Real prices when Twelve Data is configured; simulated fallback otherwise
 export function getLivePrice(symbol: string): { price: number; changePercent: number } {
   const candles = generateCandles(symbol, '1D', 60);
   const last = candles[candles.length - 1];
@@ -98,6 +99,27 @@ export function getLivePrice(symbol: string): { price: number; changePercent: nu
   const jitter = (rng() - 0.5) * 0.006;
   const price = last.close * (1 + jitter);
   return { price, changePercent: ((price - prev.close) / prev.close) * 100 };
+}
+
+// Latest real quote cache, refreshed by the app-level poller.
+// Falls back to the deterministic simulator when a symbol has no real quote.
+const realQuoteCache = new Map<string, LiveQuote>();
+
+export function updateRealQuotes(quotes: Record<string, LiveQuote | null>) {
+  for (const [symbol, quote] of Object.entries(quotes)) {
+    if (quote) realQuoteCache.set(symbol, quote);
+  }
+}
+
+export function hasRealQuote(symbol: string): boolean {
+  return realQuoteCache.has(symbol);
+}
+
+export function getDisplayPrice(symbol: string): { price: number; changePercent: number; isReal: boolean } {
+  const real = realQuoteCache.get(symbol);
+  if (real) return { price: real.price, changePercent: real.changePercent, isReal: true };
+  const sim = getLivePrice(symbol);
+  return { ...sim, isReal: false };
 }
 
 export function generateOrderFlow(symbol: string, levels = 12): OrderFlowLevel[] {

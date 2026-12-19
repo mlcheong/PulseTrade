@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { getLivePrice } from './marketData';
+import { getDisplayPrice } from './marketData';
 import type { Alert, BacktestRun, ChartLayout, ScreenerConfig, UserScript, WatchlistItem } from './types';
 
 export function useWatchlist() {
@@ -86,7 +86,12 @@ export function useAlerts() {
       if (active.length === 0) return;
 
       const symbols = [...new Set(active.map((a) => a.symbol))];
-      const prices = new Map(symbols.map((s) => [s, getLivePrice(s)]));
+      const prices = new Map(
+        symbols.map((s) => {
+          const q = getDisplayPrice(s);
+          return [s, { price: q.price, changePercent: q.changePercent }];
+        }),
+      );
 
       const fired: Alert[] = [];
       for (const alert of active) {

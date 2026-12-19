@@ -19,9 +19,10 @@ interface Props {
   onTimeframeChange?: (timeframe: string) => void;
   layouts: ChartLayout[];
   onSaveLayout: (name: string, config: Record<string, unknown>) => void;
+  quoteTick: number;
 }
 
-export default function ChartArea({ onActiveSymbolChange, onTimeframeChange, layouts, onSaveLayout }: Props) {
+export default function ChartArea({ onActiveSymbolChange, onTimeframeChange, layouts, onSaveLayout, quoteTick }: Props) {
   const [layout, setLayout] = useState<Layout>('single');
   const [activePane, setActivePane] = useState(0);
   const [restoreKey, setRestoreKey] = useState(0);
@@ -78,6 +79,7 @@ export default function ChartArea({ onActiveSymbolChange, onTimeframeChange, lay
         onFocus={() => handleFocus(index)}
         onTimeframeChange={onTimeframeChange}
         onStateChange={handlePaneState(index)}
+        quoteTick={quoteTick}
         compact={compact}
       />
     );

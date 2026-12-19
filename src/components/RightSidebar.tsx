@@ -12,6 +12,7 @@ interface Props {
   onToggleAlert: (id: string, active: boolean) => void;
   onResetAlert: (id: string) => void;
   activeSymbol: string;
+  quoteTick?: number;
   onCollapse?: () => void;
 }
 

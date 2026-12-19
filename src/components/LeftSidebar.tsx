@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Star, Search, Plus, Trash2, Activity, Filter, PanelLeftClose, GripVertical, SlidersHorizontal, Save, Bookmark } from 'lucide-react';
 import type { Category, ScreenerConfig, ScreenerResult, WatchlistItem } from '../lib/types';
-import { getUniverse, getLatestPrice } from '../lib/marketData';
+import { getUniverse, getDisplayPrice } from '../lib/marketData';
 import { runScreener } from '../lib/screener';
 import { INDICATOR_LIBRARY, getIndicatorMeta, type IndicatorType, type IndicatorInstance } from '../lib/indicators';
 
@@ -22,6 +22,7 @@ interface Props {
   savedScreeners: ScreenerConfig[];
   onSaveScreener: (config: { name: string; category: string; filters: Record<string, unknown> }) => void;
   onRemoveScreener: (id: string) => void;
+  quoteTick?: number;
   onCollapse?: () => void;
 }
 
@@ -148,7 +149,7 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
             <div className="flex-1 overflow-y-auto px-2 py-2">
               <div className={mutedCls + ' px-1 mb-1'} style={{ color: 'var(--text-secondary)' }}>Search Results</div>
               {filtered.slice(0, 20).map((s) => {
-                const q = getLatestPrice(s.symbol);
+                const q = getDisplayPrice(s.symbol);
                 return (
                   <div key={s.symbol} onClick={() => onSelectSymbol(s.symbol)} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-hover cursor-pointer group">
                     <div className="min-w-0">
@@ -178,7 +179,7 @@ export default function LeftSidebar({ watchlist, onAddToWatchlist, onRemoveFromW
                 <Star className="w-3 h-3" style={{ color: 'var(--color-warning)' }} /> Favorites ({watchlist.length})
               </div>
               {watchlist.map((item) => {
-                const q = getLatestPrice(item.symbol);
+                const q = getDisplayPrice(item.symbol);
                 return (
                   <div
                     key={item.id}

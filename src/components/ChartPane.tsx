@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Settings, X } from 'lucide-react';
 import type { IndicatorInstance, IndicatorType } from '../lib/indicators';
 import { getIndicatorMeta } from '../lib/indicators';
-import { generateCandles, getUniverse } from '../lib/marketData';
+import { getUniverse, generateCandles, getDisplayPrice } from '../lib/marketData';
 import type { ChartPaneState } from '../lib/types';
 import CandlestickChartView from './CandlestickChart';
 import IndicatorPanel from './IndicatorPanel';
@@ -17,10 +17,11 @@ interface Props {
   onFocus: () => void;
   onTimeframeChange?: (timeframe: string) => void;
   onStateChange?: (state: ChartPaneState) => void;
+  quoteTick: number;
   compact?: boolean;
 }
 
-export default function ChartPane({ initialSymbol, initialTimeframe, initialIndicators, isActive, onFocus, onTimeframeChange, onStateChange, compact }: Props) {
+export default function ChartPane({ initialSymbol, initialTimeframe, initialIndicators, isActive, onFocus, onTimeframeChange, onStateChange, quoteTick, compact }: Props) {
   const [symbol, setSymbol] = useState(initialSymbol);
   const [timeframe, setTimeframe] = useState(initialTimeframe ?? '1D');
   const [indicators, setIndicators] = useState<IndicatorInstance[]>(initialIndicators ?? []);
@@ -37,10 +38,11 @@ export default function ChartPane({ initialSymbol, initialTimeframe, initialIndi
   useEffect(() => {
     stateRef.current?.({ symbol, timeframe, indicators });
   }, [symbol, timeframe, indicators]);
-  const last = candles[candles.length - 1];
-  const prev = candles[candles.length - 2] ?? last;
-  const change = last.close - prev.close;
-  const pct = (change / prev.close) * 100;
+  const live = getDisplayPrice(symbol);
+  const last = { ...candles[candles.length - 1], close: live.price };
+  const prev = candles[candles.length - 2] ?? candles[candles.length - 1];
+  const change = live.price - prev.close;
+  const pct = live.changePercent;
   const priceStr = last.close >= 10 ? last.close.toFixed(2) : last.close.toFixed(4);
 
   const universe = getUniverse();
@@ -132,8 +134,8 @@ export default function ChartPane({ initialSymbol, initialTimeframe, initialIndi
         )}
 
         {/* Price + change */}
-        <span className="text-[10px] font-mono" style={{ color: 'var(--text-primary)' }}>{priceStr}</span>
-        <span className="text-[10px] font-medium" style={{ color: change >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+        <span key={quoteTick} className="text-[10px] font-mono" style={{ color: 'var(--text-primary)' }}>{priceStr}</span>
+        <span key={`c-${quoteTick}`} className="text-[10px] font-medium" style={{ color: change >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
           {change >= 0 ? '+' : ''}{pct.toFixed(2)}%
         </span>
 

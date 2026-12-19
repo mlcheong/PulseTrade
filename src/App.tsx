@@ -10,6 +10,8 @@ import ChartArea from './components/ChartArea';
 import StrategySimulator from './components/StrategySimulator';
 import BacktestPanel from './components/BacktestPanel';
 import { useWatchlist, useAlerts, useScripts, useBacktests, useScreeners, useChartLayouts } from './lib/hooks';
+import { fetchRealQuotes, type LiveQuote } from './lib/realData';
+import { updateRealQuotes } from './lib/marketData';
 import type { Category, UserScript } from './lib/types';
 
 function TradingApp() {
@@ -28,7 +30,22 @@ function TradingApp() {
   const [rightOpen, setRightOpen] = useState(true);
   const [simOpen, setSimOpen] = useState(false);
   const [backtestOpen, setBacktestOpen] = useState(false);
+  const [quoteTick, setQuoteTick] = useState(0);
   const [activeScript, setActiveScript] = useState<UserScript | null>(null);
+
+  // Poll real quotes for all tracked symbols (watchlist + active) every 60s
+  useEffect(() => {
+    const poll = async () => {
+      const symbols = [...new Set([activeSymbol, ...watchlist.map((w) => w.symbol)])];
+      if (symbols.length === 0) return;
+      const quotes = await fetchRealQuotes(symbols);
+      updateRealQuotes(quotes as Record<string, LiveQuote | null>);
+      setQuoteTick((t) => t + 1);
+    };
+    poll();
+    const interval = setInterval(poll, 60000);
+    return () => clearInterval(interval);
+  }, [activeSymbol, watchlist]);
 
   const seenNotifications = useRef(new Set<string>());
   useEffect(() => {
@@ -56,6 +73,7 @@ function TradingApp() {
             onSaveScreener={saveScreener}
             onRemoveScreener={removeScreener}
             onCollapse={() => setLeftOpen(false)}
+            quoteTick={quoteTick}
           />
         </div>
       )}
@@ -133,6 +151,7 @@ function TradingApp() {
             onTimeframeChange={setActiveTimeframe}
             layouts={layouts}
             onSaveLayout={saveLayout}
+            quoteTick={quoteTick}
           />
           {rightOpen && (
             <div className="w-72 shrink-0">
@@ -145,6 +164,7 @@ function TradingApp() {
                 onResetAlert={resetAlert}
                 activeSymbol={activeSymbol}
                 onCollapse={() => setRightOpen(false)}
+                quoteTick={quoteTick}
               />
             </div>
           )}

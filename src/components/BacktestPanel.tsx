@@ -29,11 +29,16 @@ export default function BacktestPanel({ symbol, timeframe, onSave, onClose, save
 
   const run = () => {
     setRunning(true);
-    setTimeout(() => {
-      const r = runBacktest(symbol, timeframe, params);
-      setResult(r);
-      setRunning(false);
-    }, 500);
+    setTimeout(async () => {
+      try {
+        const r = await runBacktest(symbol, timeframe, params);
+        setResult(r);
+      } catch (err) {
+        console.error('backtest failed', err);
+      } finally {
+        setRunning(false);
+      }
+    }, 300);
   };
 
   const save = () => {

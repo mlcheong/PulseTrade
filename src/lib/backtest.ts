@@ -1,5 +1,6 @@
 import type { BacktestResult, Candle } from './types';
 import { generateCandles } from './marketData';
+import { fetchRealCandles } from './realData';
 import { ema, rsi, sma } from './indicators';
 
 export type StrategyType = 'sma_cross' | 'rsi_reversion' | 'ema_pullback' | 'breakout';
@@ -28,8 +29,9 @@ export const DEFAULT_PARAMS: BacktestParams = {
   positionSize: 100,
 };
 
-export function runBacktest(symbol: string, timeframe: string, params: BacktestParams): BacktestResult {
-  const candles = generateCandles(symbol, timeframe, 300);
+export async function runBacktest(symbol: string, timeframe: string, params: BacktestParams): Promise<BacktestResult> {
+  const real = await fetchRealCandles(symbol, timeframe, 300);
+  const candles = real ?? generateCandles(symbol, timeframe, 300);
   return executeStrategy(candles, params);
 }
 
