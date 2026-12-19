@@ -24,21 +24,22 @@
 
 - Tech: React + Vite, Tailwind, lucide-react; no extra UI/icon packages unless required (per `.bolt/prompt`).
 - Supabase-style DB with 7 tables, per-user row-level security; auth via email/password, Google sign-in, session restore. Auth required for user data. API keys and credentials go in secure storage/env only — never in memory or code.
-- Market data currently simulated via deterministic fake generator; prices tick every 5 seconds. Data layer is abstracted so a real provider can drop in without changing the alert engine.
+- **Real market data via Twelve Data (live):**
+  - Server-side proxy function holds the API key; browser never sees it. Proxy serves only signed-in users (abuse protection).
+  - Refresh cadence ~60s (free-tier rate limit: 800 req/day), replacing prior 5s simulated ticks.
+  - Real OHLCV candles feed charts (1-min through weekly), watchlist quotes, backtests, and the alert engine.
+  - Per-symbol graceful fallback to simulated prices if a symbol is unsupported or the provider errors; recovers on next refresh.
+- Rejected providers: Finnhub (no forex/crypto candles on free tier, non-commercial), Alpha Vantage (25 req/day), Polygon (EOD only on free tier).
 - Strategy simulator: bar-by-bar engine, market/limit/stop orders, take-profit, shorting, trade logs, metrics; custom strategies persist to DB.
 - Backtest engine: preset strategies (SMA Crossover, RSI Mean Reversion, EMA Pullback, Breakout) with adjustable params on current chart symbol/timeframe; saved runs persist per-user.
 - Indicators with real math: SMA, EMA, Bollinger, RSI, MACD, VWAP, S/R, trendlines, candlestick patterns, multi-timeframe analysis.
 - AI analysis is rule-based only; Python strategy support cosmetic.
-- Alerts engine: 5-second polling loop checks Price Above / Price Below / % Change against live prices; fires mark `triggered_at`, toast + audio chime (two-tone synthesized, no audio files; requires prior user click due to autoplay policies).
-- **Real market data integration (in progress, 2024 research):**
-  - Recommended provider: **Twelve Data** — only free option covering stocks + forex + crypto (matches watchlist mix); free tier 800 req/day, real-time forex/crypto.
-  - Alternative: **Finnhub** — best free US-stock tier (60 req/min, streaming for 50 symbols) but non-commercial license and no forex/crypto candles on free tier.
-  - Rejected: Alpha Vantage (25 req/day too low), Polygon/Massive (EOD only on free tier).
-  - Plan: user signs up for free key, key stored as secure secret; refresh rate will drop from 5s ticks to ~1 minute due to free-tier request limits.
+- Alerts engine: polling loop checks Price Above / Price Below / % Change against live Twelve Data quotes; fires mark `triggered_at`, toast + two-tone synthesized audio chime (requires prior user click due to autoplay policies).
 - Equity-curve charting library adds bundle size — acceptable now; code-splitting candidate.
 
 ## Open questions & assumptions
 
-- Awaiting user decision: wire up Twelve Data (recommended) or Finnhub; user to supply free API key via secure prompt.
+- Assumption: Twelve Data key is stored platform-side via secure storage; if diagnostics ever report a missing key, prompt user to re-enter via secure prompt — never accept it in chat/memory.
 - Built-but-unconnected: standalone scripting editor with sharing; news sentiment caching table unused; Python strategy support cosmetic.
 - Open: settings page/preferences scope, whether to code-split the backtester bundle, layout picker/gallery (currently single auto-restore).
+- Possible follow-ups: websocket upgrade for real-time (paid tier or Finnhub for stocks only), usage monitoring against 800 req/day cap.
