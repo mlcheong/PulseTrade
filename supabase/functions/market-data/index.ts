@@ -188,6 +188,68 @@ Deno.serve(async (req: Request) => {
       return json({ articles: articles.slice(0, 24) });
     }
 
+    if (route === "analyze") {
+      const payload = await req.json().catch(() => ({})) as { headline?: string; summary?: string };
+      const headline = (payload.headline ?? "").slice(0, 500);
+      const summary = (payload.summary ?? "").slice(0, 2000);
+      if (!headline) return json({ error: "headline required" }, 400);
+
+      const aiKey = Deno.env.get("OPENAI_API_KEY");
+      if (!aiKey) {
+        return json({ error: "AI provider is not configured" }, 503);
+      }
+
+      const aiResp = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${aiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          response_format: { type: "json_object" },
+          temperature: 0.3,
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are a financial news analyst for a trading platform. Analyze the market sentiment of the given article and respond ONLY with a JSON object: {\"sentiment\": \"bullish\"|\"bearish\"|\"neutral\", \"score\": <number between -1 and 1>, \"analysis\": \"<a deep narrative summary of 150-250 words covering: what happened, why it matters for the referenced assets, likely market reaction, key risks to watch, and a balanced concluding take>\"}. The analysis must be plain prose with short paragraph breaks, no markdown formatting, written for active retail traders.",
+            },
+            {
+              role: "user",
+              content: `Headline: ${headline}\n\nArticle summary: ${summary || "(not provided — analyze the headline)"}`,
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+
+      if (!aiResp.ok) {
+        const errBody = await aiResp.text().catch(() => "");
+        console.error("openai error", aiResp.status, errBody.slice(0, 300));
+        return json({ error: "AI provider request failed" }, 502);
+      }
+
+      const aiBody = await aiResp.json();
+      const content = aiBody.choices?.[0]?.message?.content;
+      if (!content) return json({ error: "AI returned no content" }, 502);
+
+      let parsed: { sentiment?: string; score?: number; analysis?: string };
+      try {
+        parsed = JSON.parse(content);
+      } catch {
+        return json({ error: "AI returned malformed output" }, 502);
+      }
+
+      const sentiment = parsed.sentiment === "bullish" || parsed.sentiment === "bearish" || parsed.sentiment === "neutral"
+        ? parsed.sentiment : "neutral";
+      const score = typeof parsed.score === "number" ? Math.max(-1, Math.min(1, parsed.score)) : 0;
+      const analysis = typeof parsed.analysis === "string" && parsed.analysis.trim()
+        ? parsed.analysis.trim() : "No analysis produced.";
+
+      return json({ sentiment, score, analysis });
+    }
+
     return json({ error: "Unknown route" }, 404);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : "Unexpected error" }, 500);

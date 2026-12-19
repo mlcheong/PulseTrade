@@ -58,6 +58,34 @@ export async function fetchRealNews(symbols: string[]): Promise<NewsArticle[] | 
   }
 }
 
+// Ask the AI service for a deep narrative analysis of one article.
+// Returns null when unavailable (no key, provider error) so callers can fall back.
+export async function fetchAiAnalysis(article: { headline: string; summary: string }): Promise<{
+  sentiment: Sentiment; score: number; analysis: string;
+} | null> {
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const resp = await fetch(`${FUNCTION_URL}/analyze`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ headline: article.headline, summary: article.summary }),
+    });
+    if (!resp.ok) {
+      const errBody = (await resp.json().catch(() => ({}))) as { error?: string };
+      // 503 = AI not configured; fall back silently. Other errors logged.
+      if (resp.status !== 503) console.error('AI analysis failed', resp.status, errBody.error);
+      return null;
+    }
+    const result = await resp.json() as { sentiment: Sentiment; score: number; analysis: string };
+    if (!result.analysis) return null;
+    return result;
+  } catch (err) {
+    console.error('AI analysis failed', err);
+    return null;
+  }
+}
+
 // Load previously analyzed articles from the cache table
 export async function loadSentimentCache(urls: string[]): Promise<Map<string, CacheRow>> {
   const map = new Map<string, CacheRow>();

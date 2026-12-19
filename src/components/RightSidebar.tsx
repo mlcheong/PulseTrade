@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Newspaper, Layers, Plus, Trash2, RotateCcw, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity, PanelRightClose } from 'lucide-react';
 import type { Alert, NewsArticle, WatchlistItem } from '../lib/types';
 import { analyzeSentiment } from '../lib/ai';
-import { fetchRealNews, loadSentimentCache, cacheSentiment } from '../lib/newsService';
+import { fetchRealNews, loadSentimentCache, cacheSentiment, fetchAiAnalysis } from '../lib/newsService';
 import { generateNews } from '../lib/ai';
 import { generateOrderFlow, generateFootprint, getBasePrice } from '../lib/marketData';
 
@@ -28,6 +28,7 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
   const [news, setNews] = useState<NewsArticle[]>(() => generateNews(14));
   const [usingRealNews, setUsingRealNews] = useState(false);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [showAlertForm, setShowAlertForm] = useState(false);
   const [alertForm, setAlertForm] = useState({ symbol: activeSymbol, condition: 'above' as 'above' | 'below' | 'percent_change', price: 0, percent_value: 5, message: '' });
   const [orderFlowView, setOrderFlowView] = useState<'depth' | 'footprint'>('depth');
@@ -69,7 +70,17 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
       setAnalyzing(null);
       return;
     }
-    const result = analyzeSentiment({ headline: article.headline, summary: article.summary, source: article.source });
+
+    let result: { sentiment: import('../lib/types').Sentiment; score: number; analysis: string } | null = null;
+    if (aiAvailable) {
+      result = await fetchAiAnalysis({ headline: article.headline, summary: article.summary });
+      if (!result) setAiAvailable(false);
+    }
+    if (!result) {
+      const fb = analyzeSentiment({ headline: article.headline, summary: article.summary, source: article.source });
+      result = { sentiment: fb.sentiment, score: fb.score, analysis: fb.analysis };
+    }
+
     setNews((prev) => prev.map((n) => (n.id === id ? { ...n, sentiment: result.sentiment, score: result.score, analysis: result.analysis } : n)));
     if (usingRealNews) {
       await cacheSentiment({
@@ -197,7 +208,7 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
                     className="flex items-center gap-1 px-2 py-1 text-[10px] rounded transition disabled:opacity-50"
                     style={{ background: 'var(--btn-secondary-bg)', color: 'var(--btn-secondary-text)' }}>
                     {analyzing === article.id ? <Activity className="w-3 h-3 animate-pulse" /> : <Sparkles className="w-3 h-3" />}
-                    {article.analysis ? 'Re-analyze' : 'AI Sentiment'}
+                    {article.analysis ? 'Re-analyze' : aiAvailable ? 'AI Summary' : 'AI Sentiment'}
                   </button>
                   <a href={article.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 px-2 py-1 text-[10px] transition" style={{ color: 'var(--text-secondary)' }}>
                     <ExternalLink className="w-3 h-3" /> Source
