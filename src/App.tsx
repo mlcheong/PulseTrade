@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3, BellRing, X } from 'lucide-react';
+import { LineChart, Sun, Moon, PanelLeft, PanelRight, FlaskConical, BarChart3, BellRing, X, FileCode } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useTheme } from './lib/theme';
 import { playAlertChime } from './lib/sound';
@@ -9,6 +9,7 @@ import RightSidebar from './components/RightSidebar';
 import ChartArea from './components/ChartArea';
 import StrategySimulator from './components/StrategySimulator';
 import BacktestPanel from './components/BacktestPanel';
+import ScriptingEditor from './components/ScriptingEditor';
 import { useWatchlist, useAlerts, useScripts, useBacktests, useScreeners, useChartLayouts } from './lib/hooks';
 import { fetchRealQuotes, type LiveQuote } from './lib/realData';
 import { updateRealQuotes } from './lib/marketData';
@@ -30,6 +31,7 @@ function TradingApp() {
   const [rightOpen, setRightOpen] = useState(true);
   const [simOpen, setSimOpen] = useState(false);
   const [backtestOpen, setBacktestOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [quoteTick, setQuoteTick] = useState(0);
   const [activeScript, setActiveScript] = useState<UserScript | null>(null);
 
@@ -94,6 +96,19 @@ function TradingApp() {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={() => setEditorOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition"
+              style={{
+                color: 'var(--color-primary)',
+                background: 'color-mix(in srgb, var(--color-primary) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--color-primary) 30%, transparent)',
+              }}
+              title="Strategy Scripting Editor"
+            >
+              <FileCode className="w-3.5 h-3.5" />
+              Scripts
+            </button>
             <button
               onClick={() => setSimOpen(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition"
@@ -193,6 +208,18 @@ function TradingApp() {
           </div>
         ))}
       </div>
+
+      {editorOpen && (
+        <ScriptingEditor
+          scripts={scripts}
+          activeScript={activeScript}
+          onSelect={(s) => setActiveScript(s)}
+          onSave={async (s) => { const saved = await saveScript(s); if (saved) setActiveScript(saved); return saved ?? null; }}
+          onUpdate={async (id, patch) => { await updateScript(id, patch); setActiveScript((p) => p ? { ...p, ...patch } as UserScript : p); }}
+          onRemove={(id) => { removeScript(id); setActiveScript((p) => p?.id === id ? null : p); }}
+          onClose={() => setEditorOpen(false)}
+        />
+      )}
 
       {backtestOpen && (
         <BacktestPanel

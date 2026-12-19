@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Newspaper, Layers, Plus, Trash2, RotateCcw, Sparkles, X, TrendingUp, TrendingDown, Minus, ExternalLink, Activity, PanelRightClose } from 'lucide-react';
 import type { Alert, NewsArticle, WatchlistItem } from '../lib/types';
-import { generateNews, analyzeSentiment, filterNewsForWatchlist } from '../lib/ai';
+import { analyzeSentiment } from '../lib/ai';
+import { fetchRealNews, loadSentimentCache, cacheSentiment } from '../lib/newsService';
+import { generateNews } from '../lib/ai';
 import { generateOrderFlow, generateFootprint, getBasePrice } from '../lib/marketData';
 
 interface Props {
@@ -24,27 +26,64 @@ export default function RightSidebar({ watchlist, alerts, onAddAlert, onRemoveAl
   const [tab, setTab] = useState<Tab>('news');
   const [newsFilter, setNewsFilter] = useState<'world' | 'watchlist'>('world');
   const [news, setNews] = useState<NewsArticle[]>(() => generateNews(14));
+  const [usingRealNews, setUsingRealNews] = useState(false);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [showAlertForm, setShowAlertForm] = useState(false);
   const [alertForm, setAlertForm] = useState({ symbol: activeSymbol, condition: 'above' as 'above' | 'below' | 'percent_change', price: 0, percent_value: 5, message: '' });
   const [orderFlowView, setOrderFlowView] = useState<'depth' | 'footprint'>('depth');
 
-  const watchlistNews = useMemo(() => filterNewsForWatchlist(news, watchlist.map((w) => w.symbol)), [news, watchlist]);
+  const watchlistNews = useMemo(
+    () => news.filter((n) => n.relatedSymbols.some((s) => watchlist.some((w) => w.symbol === s))),
+    [news, watchlist],
+  );
   const displayedNews = newsFilter === 'world' ? news : watchlistNews;
 
   const orderFlow = useMemo(() => generateOrderFlow(activeSymbol, 10), [activeSymbol]);
   const footprint = useMemo(() => generateFootprint(activeSymbol, 8), [activeSymbol]);
   const basePrice = getBasePrice(activeSymbol);
 
-  const analyzeArticle = (id: string) => {
+  const watchlistSymbols = useMemo(() => watchlist.map((w) => w.symbol), [watchlist]);
+
+  // Load real news (with cached sentiment) on mount and when the watchlist changes
+  const loadNews = useCallback(async () => {
+    const real = await fetchRealNews(watchlistSymbols);
+    if (!real) return; // keep fallback articles
+    const cached = await loadSentimentCache(real.map((a) => a.url));
+    setNews(real.map((a) => {
+      const hit = cached.get(a.url);
+      return hit && hit.sentiment
+        ? { ...a, sentiment: hit.sentiment, score: hit.score, analysis: hit.analysis }
+        : a;
+    }));
+    setUsingRealNews(true);
+  }, [watchlistSymbols]);
+
+  useEffect(() => {
+    loadNews();
+  }, [loadNews]);
+
+  const analyzeArticle = async (id: string) => {
     setAnalyzing(id);
-    setTimeout(() => {
-      const article = news.find((n) => n.id === id);
-      if (!article) return;
-      const result = analyzeSentiment({ headline: article.headline, summary: article.summary, source: article.source });
-      setNews((prev) => prev.map((n) => (n.id === id ? { ...n, sentiment: result.sentiment, score: result.score, analysis: result.analysis } : n)));
+    const article = news.find((n) => n.id === id);
+    if (!article) {
       setAnalyzing(null);
-    }, 900);
+      return;
+    }
+    const result = analyzeSentiment({ headline: article.headline, summary: article.summary, source: article.source });
+    setNews((prev) => prev.map((n) => (n.id === id ? { ...n, sentiment: result.sentiment, score: result.score, analysis: result.analysis } : n)));
+    if (usingRealNews) {
+      await cacheSentiment({
+        url: article.url,
+        headline: article.headline,
+        source: article.source,
+        publishedAt: article.publishedAt,
+        relatedSymbols: article.relatedSymbols,
+        sentiment: result.sentiment,
+        score: result.score,
+        analysis: result.analysis,
+      });
+    }
+    setAnalyzing(null);
   };
 
   const submitAlert = () => {

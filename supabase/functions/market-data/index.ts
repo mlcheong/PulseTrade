@@ -132,6 +132,62 @@ Deno.serve(async (req: Request) => {
       return json({ candles });
     }
 
+    if (route === "news") {
+      const symbols = (url.searchParams.get("symbols") ?? "")
+        .split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+
+      const feeds: { url: string; source: string; symbol?: string }[] = symbols.map((s) => ({
+        url: `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(s)}&region=US&lang=en-US`,
+        source: "Yahoo Finance",
+        symbol: s,
+      }));
+      feeds.push({ url: "https://finance.yahoo.com/news/rssindex", source: "Yahoo Finance" });
+
+      const seen = new Set<string>();
+      const articles: {
+        url: string; headline: string; source: string; publishedAt: string;
+        summary: string; relatedSymbols: string[];
+      }[] = [];
+
+      await Promise.all(feeds.map(async (feed) => {
+        try {
+          const resp = await fetch(feed.url, {
+            headers: { "User-Agent": "Mozilla/5.0 (compatible; PulseTradePro/1.0)" },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!resp.ok) return;
+          const xml = await resp.text();
+          const items = xml.match(/<item>([\s\S]*?)<\/item>/g) ?? [];
+          for (const item of items.slice(0, 15)) {
+            const pick = (tag: string) => {
+              const m = item.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
+              if (!m) return "";
+              return m[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+            };
+            const link = pick("link");
+            const headline = pick("title");
+            if (!link || !headline || seen.has(link)) continue;
+            seen.add(link);
+            const pub = pick("pubDate");
+            const parsed = pub ? new Date(pub) : null;
+            articles.push({
+              url: link,
+              headline,
+              source: feed.source,
+              publishedAt: parsed && !isNaN(parsed.getTime()) ? parsed.toISOString() : new Date().toISOString(),
+              summary: pick("description").slice(0, 400),
+              relatedSymbols: feed.symbol ? [feed.symbol] : [],
+            });
+          }
+        } catch {
+          // Skip unreachable feeds
+        }
+      }));
+
+      articles.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+      return json({ articles: articles.slice(0, 24) });
+    }
+
     return json({ error: "Unknown route" }, 404);
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : "Unexpected error" }, 500);
